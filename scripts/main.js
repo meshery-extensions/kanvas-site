@@ -6,9 +6,16 @@ let tl = gsap.timeline({
     defaults: { ease: "power4.out" }
 });
 
-tl.from(".main-nav ul li a", { opacity: 0, y: -50, duration: 1, stagger: 0.2 });
-tl.from(".btn-secondary", { x: 20, opacity: 0, duration: 0.6 }, "-=0.5");
-tl.from(".btn-primary", { x: 20, opacity: 0, duration: 0.6 }, "<");
+const navLinks = document.querySelectorAll(".main-nav ul li a");
+if (navLinks.length > 0) {
+    tl.from(navLinks, { opacity: 0, y: -50, duration: 1, stagger: 0.2 });
+}
+if (document.querySelector(".btn-secondary")) {
+    tl.from(".btn-secondary", { x: 20, opacity: 0, duration: 0.6 }, "-=0.5");
+}
+if (document.querySelector(".btn-primary")) {
+    tl.from(".btn-primary", { x: 20, opacity: 0, duration: 0.6 }, "<");
+}
 
 // 2. Optimized Counter Animation
 const animateCounters = () => {

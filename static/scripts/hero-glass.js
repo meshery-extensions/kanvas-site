@@ -1,3 +1,4 @@
+(() => {
 const root = document.documentElement;
 const hero = document.querySelector("#hero");
 const floaters = document.querySelectorAll("[data-float]");
@@ -99,4 +100,5 @@ if (hero) {
 floaters.forEach((item, index) => {
   item.style.animationDelay = `${index * -2.5}s`;
 });
+})();
 

@@ -171,8 +171,10 @@ function init() {
     updateCounter(insightIndex);
 
     if (prefersReducedMotion) {
-      insightHeadlineEl.textContent = next.headline;
-      insightHeadlineEl.style.opacity = "1";
+      if (insightHeadlineEl) {
+        insightHeadlineEl.textContent = next.headline;
+        insightHeadlineEl.style.opacity = "1";
+      }
       insightCopyEl.textContent = next.copy;
       insightCopyEl.style.opacity = "1";
       startProgress();

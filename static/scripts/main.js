@@ -632,9 +632,9 @@ const initScrollToTop = () => {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
-    initMarquee();
-    initVideoHandler();
     initScrollToTop();
+    initVideoHandler();
+    initMarquee();
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         animateCounters();

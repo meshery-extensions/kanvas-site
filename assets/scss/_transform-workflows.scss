@@ -1266,6 +1266,7 @@ $gitops-blue: #3b82f6;
                 border: 1px solid rgba(255, 255, 255, 0.06);
                 cursor: pointer;
                 overflow: visible;
+                touch-action: none;
 
                 .tmdvr-track-progress {
                     position: absolute;

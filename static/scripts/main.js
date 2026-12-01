@@ -610,9 +610,31 @@ const initVideoHandler = () => {
     }
 };
 
+const initScrollToTop = () => {
+    const btn = document.getElementById("button-scroll-to-up");
+    if (!btn) return;
+
+    const updateButtonVisibility = () => {
+        if (window.scrollY > 100) {
+            btn.classList.add("show");
+        } else {
+            btn.classList.remove("show");
+        }
+    };
+
+    document.addEventListener("scroll", updateButtonVisibility, { passive: true });
+    updateButtonVisibility();
+
+    btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+};
+
 document.addEventListener("DOMContentLoaded", () => {
     initMarquee();
     initVideoHandler();
+    initScrollToTop();
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         animateCounters();
@@ -630,19 +652,4 @@ document.addEventListener("DOMContentLoaded", () => {
 
 window.addEventListener("load", () => {
     initScrollAnimations();
-});
-
-document.addEventListener("scroll", function () {
-    const btn = document.getElementById("button-scroll-to-up");
-
-    if (window.scrollY > 100) {
-        btn.classList.add("show");
-    } else {
-        btn.classList.remove("show");
-    }
-});
-
-document.getElementById("button-scroll-to-up").addEventListener("click", function (e) {
-    e.preventDefault();
-    window.scrollTo({ top: 0, behavior: "smooth" });
 });

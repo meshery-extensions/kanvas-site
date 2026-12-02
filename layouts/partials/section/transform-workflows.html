@@ -539,22 +539,45 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Event Listeners
     const scrubReleaseEvents = ["pointerup", "pointercancel", "blur"];
+    const scrubThresholdPx = 6;
     let cleanupScrub = null;
     track.addEventListener("pointerdown", (e) => {
+        if (cleanupScrub) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
         if (e.target && e.target.closest && e.target.closest(".tmdvr-marker")) return;
 
-        if (cleanupScrub) cleanupScrub();
-        pausePlayback(true);
-        handleScrub(e);
-
+        const isTouch = e.pointerType === "touch";
+        const startX = e.clientX;
+        const startY = e.clientY;
         const activePointerId = e.pointerId;
+        let isDragging = !isTouch;
+
+        if (isDragging) {
+            pausePlayback(true);
+            handleScrub(e);
+        }
+
         const onMove = (ev) => {
             if (activePointerId !== undefined && ev.pointerId !== activePointerId) return;
+            if (!isDragging) {
+                const dx = Math.abs(ev.clientX - startX);
+                const dy = Math.abs(ev.clientY - startY);
+                if (dx < scrubThresholdPx && dy < scrubThresholdPx) return;
+                if (dy > dx) {
+                    cleanupScrub();
+                    return;
+                }
+                isDragging = true;
+                pausePlayback(true);
+            }
             handleScrub(ev);
         };
         const onUp = (ev) => {
             if (ev && ev.type !== "blur" && activePointerId !== undefined && ev.pointerId !== activePointerId) return;
+            if (!isDragging && ev && ev.type === "pointerup") {
+                pausePlayback(true);
+                handleScrub(ev.clientX !== undefined ? ev : e);
+            }
             cleanupScrub();
         };
         cleanupScrub = () => {

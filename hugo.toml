@@ -34,3 +34,28 @@ enableMissingTranslationPlaceholders = true
   description = "Kanvas is a collaborative cloud infrastructure diagramming tool for engineering teams. Design, review, and deploy Kubernetes and multi-cloud infrastructure visually, in real time."
 
   canonicalBaseURL = "https://www.kanvas.new"
+
+# Expose content and static images under assets so the Markdown image render hook can encode them to WebP.
+# Keep all standard mounts explicit because any [[module.mounts]] overrides Hugo defaults.
+[module]
+  [[module.mounts]]
+    source = "content/en"
+    target = "content"
+  [[module.mounts]]
+    source = "assets"
+    target = "assets"
+  [[module.mounts]]
+    source = "static"
+    target = "static"
+  [[module.mounts]]
+    source = "layouts"
+    target = "layouts"
+  [[module.mounts]]
+    source = "archetypes"
+    target = "archetypes"
+  [[module.mounts]]
+    source = "content/en"
+    target = "assets/contentimg"
+  [[module.mounts]]
+    source = "static"
+    target = "assets/staticimg"

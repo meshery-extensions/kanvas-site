@@ -365,11 +365,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let activeEvent = events[0];
     let scrubPosition = 0;
-    let autoPlayEnabled = true;
+    let autoPlayEnabled = false;
     let animRef = null;
     let isAnimationPausedManually = false;
 
     // DOM Elements
+    const timelineEl = document.getElementById("timeline");
     const track = document.getElementById("tmdvr-track");
     const trackProgress = document.getElementById("tmdvr-track-progress");
     const scrubHead = document.getElementById("tmdvr-scrub-head");
@@ -392,30 +393,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnPrev = document.getElementById("tmdvr-btn-prev");
     const btnNext = document.getElementById("tmdvr-btn-next");
 
+    if (!timelineEl || !track || !eventMarkersContainer || !btnPlayPause) return;
+
     function renderMarkers() {
         eventMarkersContainer.innerHTML = "";
         events.forEach(ev => {
-            const isActive = ev.id === activeEvent.id;
             const marker = document.createElement("button");
-
-            let classes = ["tmdvr-marker"];
-            classes.push(ev.status);
-
-            if (isActive) {
-                classes.push("active");
-            }
-
-            marker.className = classes.join(" ");
+            marker.type = "button";
+            marker.className = `tmdvr-marker ${ev.status}`;
             marker.setAttribute("aria-label", `Timeline event: ${ev.title}`);
             marker.style.left = ev.timestamp;
 
             marker.addEventListener("click", (e) => {
                 e.stopPropagation();
-                setActiveEvent(ev);
-                setScrubPosition(parseFloat(ev.timestamp));
-                setIsPlaying(false);
+                selectEvent(ev);
             });
             eventMarkersContainer.appendChild(marker);
+        });
+    }
+
+    function updateMarkers() {
+        const markers = eventMarkersContainer.querySelectorAll(".tmdvr-marker");
+        markers.forEach((marker, idx) => {
+            const isActive = events[idx].id === activeEvent.id;
+            marker.classList.toggle("active", isActive);
+            marker.setAttribute("aria-pressed", String(isActive));
         });
     }
 
@@ -444,7 +446,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function setActiveEvent(ev) {
         activeEvent = ev;
         updateActiveEventUI();
-        renderMarkers();
+        updateMarkers();
     }
 
     function setIsPlaying(p) {
@@ -456,6 +458,42 @@ document.addEventListener("DOMContentLoaded", () => {
             iconPlay.style.display = "block";
             iconPause.style.display = "none";
         }
+        btnPlayPause.setAttribute("aria-label", autoPlayEnabled ? "Pause timeline" : "Play timeline");
+        btnPlayPause.setAttribute("aria-pressed", String(autoPlayEnabled));
+    }
+
+    function pausePlayback(manual = false) {
+        if (manual) isAnimationPausedManually = true;
+        setIsPlaying(false);
+        if (animRef !== null) {
+            cancelAnimationFrame(animRef);
+            animRef = null;
+        }
+    }
+
+    function selectEvent(ev) {
+        pausePlayback(true);
+        setActiveEvent(ev);
+        setScrubPosition(parseFloat(ev.timestamp));
+    }
+
+    function syncScrubPosition(pos) {
+        setScrubPosition(pos);
+        const passed = getLastPassedEvent(scrubPosition);
+        if (passed.id !== activeEvent.id) {
+            setActiveEvent(passed);
+        }
+    }
+
+    function startPlayback() {
+        if (animRef !== null) return;
+        if (scrubPosition >= 100) {
+            syncScrubPosition(0);
+        }
+        setIsPlaying(true);
+        const startStr = performance.now();
+        const posStr = scrubPosition;
+        animRef = requestAnimationFrame(() => playTick(startStr, posStr));
     }
 
     function getLastPassedEvent(pos) {
@@ -472,17 +510,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function handleScrub(e) {
         const rect = track.getBoundingClientRect();
+        if (rect.width <= 0) return;
         const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        setScrubPosition(x * 100);
-
-        const passed = getLastPassedEvent(scrubPosition);
-        if (passed.id !== activeEvent.id) {
-            setActiveEvent(passed);
-        }
+        syncScrubPosition(x * 100);
     }
 
     function playTick(start, startPos) {
-        if (!autoPlayEnabled) return;
+        if (!autoPlayEnabled) {
+            animRef = null;
+            return;
+        }
 
         const now = performance.now();
         const elapsed = now - start;
@@ -491,84 +528,103 @@ document.addEventListener("DOMContentLoaded", () => {
         if (newPos >= 100) {
             // Loop back to start instead of stopping
             const wrapStart = performance.now();
-            const wrapPos = 0;
-            setScrubPosition(0);
-            setActiveEvent(events[0]);
-            animRef = requestAnimationFrame(() => playTick(wrapStart, wrapPos));
+            syncScrubPosition(0);
+            animRef = requestAnimationFrame(() => playTick(wrapStart, 0));
             return;
         }
 
-        setScrubPosition(newPos);
-
-        const passed = getLastPassedEvent(newPos);
-        if (passed.id !== activeEvent.id) {
-            setActiveEvent(passed);
-        }
-
+        syncScrubPosition(newPos);
         animRef = requestAnimationFrame(() => playTick(start, startPos));
     }
 
     // Event Listeners
-    track.addEventListener("mousedown", (e) => {
-        handleScrub(e);
+    const scrubReleaseEvents = ["pointerup", "pointercancel", "blur"];
+    const scrubThresholdPx = 6;
+    let cleanupScrub = null;
+    track.addEventListener("pointerdown", (e) => {
+        if (cleanupScrub) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (e.target && e.target.closest && e.target.closest(".tmdvr-marker")) return;
 
-        const onMove = (ev) => handleScrub(ev);
-        const onUp = () => {
-            window.removeEventListener("mousemove", onMove);
-            window.removeEventListener("mouseup", onUp);
+        const isTouch = e.pointerType === "touch";
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const activePointerId = e.pointerId;
+        let isDragging = !isTouch;
+
+        if (isDragging) {
+            pausePlayback(true);
+            handleScrub(e);
+        }
+
+        const onMove = (ev) => {
+            if (activePointerId !== undefined && ev.pointerId !== activePointerId) return;
+            if (!isDragging) {
+                const dx = Math.abs(ev.clientX - startX);
+                const dy = Math.abs(ev.clientY - startY);
+                if (dx < scrubThresholdPx && dy < scrubThresholdPx) return;
+                if (dy > dx) {
+                    cleanupScrub();
+                    return;
+                }
+                isDragging = true;
+                pausePlayback(true);
+            }
+            handleScrub(ev);
+        };
+        const onUp = (ev) => {
+            if (ev && ev.type !== "blur" && activePointerId !== undefined && ev.pointerId !== activePointerId) return;
+            if (!isDragging && ev && ev.type === "pointerup") {
+                pausePlayback(true);
+                handleScrub(ev.clientX !== undefined ? ev : e);
+            }
+            cleanupScrub();
+        };
+        cleanupScrub = () => {
+            window.removeEventListener("pointermove", onMove);
+            scrubReleaseEvents.forEach((type) => window.removeEventListener(type, onUp));
+            cleanupScrub = null;
         };
 
-        window.addEventListener("mousemove", onMove);
-        window.addEventListener("mouseup", onUp);
+        window.addEventListener("pointermove", onMove);
+        scrubReleaseEvents.forEach((type) => window.addEventListener(type, onUp));
     });
 
     btnPlayPause.addEventListener("click", () => {
         if (autoPlayEnabled) {
-            isAnimationPausedManually = true;
-            setIsPlaying(false);
-            if (animRef) cancelAnimationFrame(animRef);
+            pausePlayback(true);
         } else {
             isAnimationPausedManually = false;
-            if (scrubPosition >= 100) {
-                setScrubPosition(0);
-                setActiveEvent(events[0]);
-            }
-            setIsPlaying(true);
-            const startStr = performance.now();
-            const posStr = scrubPosition;
-            animRef = requestAnimationFrame(() => playTick(startStr, posStr));
+            startPlayback();
         }
     });
 
     function jumpTo(direction) {
         const currentIdx = events.findIndex(e => e.id === activeEvent.id);
         const newIdx = direction === "prev" ? Math.max(0, currentIdx - 1) : Math.min(events.length - 1, currentIdx + 1);
-        setActiveEvent(events[newIdx]);
-        setScrubPosition(parseFloat(events[newIdx].timestamp));
-        setIsPlaying(false);
-        isAnimationPausedManually = true;
-        if (animRef) cancelAnimationFrame(animRef);
+        selectEvent(events[newIdx]);
     }
 
     btnPrev.addEventListener("click", () => jumpTo("prev"));
     btnNext.addEventListener("click", () => jumpTo("next"));
 
     // Initial render
+    renderMarkers();
     setActiveEvent(events[0]);
     setScrubPosition(0);
-    const timelineObserver = new IntersectionObserver((entries, _) => {
+    setIsPlaying(false);
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timelineObserver = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
-                if (isAnimationPausedManually) return;
-                setIsPlaying(true);
-                animRef = requestAnimationFrame(() => playTick(performance.now(), scrubPosition));
-               
+                if (isAnimationPausedManually || prefersReducedMotion) return;
+                startPlayback();
             } else {
-                setIsPlaying(false);
-                if (animRef) cancelAnimationFrame(animRef);
+                pausePlayback(false);
             }
         });
     }, { threshold: 0.5 });
-    timelineObserver.observe(document.getElementById("timeline"));
+    timelineObserver.observe(timelineEl);
 });
 </script>

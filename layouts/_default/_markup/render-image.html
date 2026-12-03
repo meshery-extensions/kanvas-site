@@ -8,21 +8,23 @@
 {{- $img := "" -}}
 
 {{- if and (in (slice ".png" ".jpg" ".jpeg") $ext) (not $u.Scheme) (not (hasPrefix $dest "//")) -}}
-  {{- $cleanPath := strings.TrimPrefix "/" (path.Clean (printf "/%s" $u.Path)) -}}
-  {{- $rel := $cleanPath -}}
+  {{- $sitePath := strings.TrimPrefix "/" (path.Clean (printf "/%s" $u.Path)) -}}
+  {{- $rel := $sitePath -}}
   {{- if not $isRootRel -}}
     {{- with .Page.File -}}
       {{- $dir := strings.TrimSuffix "/" (replace .Dir "\\" "/") -}}
       {{- $rel = strings.TrimPrefix "/" (path.Clean (printf "/%s/%s" $dir $u.Path)) -}}
     {{- end -}}
+    {{- $img = .Page.Resources.Get (path.Clean $u.Path) -}}
   {{- end -}}
-  {{- $img = .Page.Resources.Get $cleanPath -}}
   {{- if not $img -}}
     {{- $img = or (resources.Get (path.Join "contentimg" $rel)) (resources.Get $rel) -}}
-    {{- if $img -}}
-      {{- $src = $img.RelPermalink -}}
-    {{- else if $isRootRel -}}
-      {{- $img = resources.Get (path.Join "staticimg" $cleanPath) -}}
+  {{- end -}}
+  {{- with $img -}}
+    {{- $src = .RelPermalink -}}
+  {{- else -}}
+    {{- if $isRootRel -}}
+      {{- $img = resources.Get (path.Join "staticimg" $sitePath) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

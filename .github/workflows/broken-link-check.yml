@@ -34,6 +34,8 @@ jobs:
           xml = open("sitemap.xml", encoding="utf-8").read()
           urls = sorted({urljoin("https://www.kanvas.new/", loc.strip())
                          for loc in re.findall(r"<loc>([^<]*)</loc>", xml)})
+          if not urls:
+              raise SystemExit("no URLs found in sitemap")
           open("kanvas-urls.txt", "w", encoding="utf-8").write("\n".join(urls) + "\n")
           EOF
           test -s kanvas-urls.txt
@@ -151,14 +153,7 @@ jobs:
               )
           pathlib.Path("issue-mode.txt").write_text(mode, encoding="utf-8")
           PY
-          issue_number=$(gh issue list --state open --limit 100 --search 'Broken links found on www.kanvas.new in:title' --json number,title --jq 'first(.[] | select(.title == "Broken links found on www.kanvas.new") | .number)')
-          if [ -n "$issue_number" ]; then
-            issue_body=$(gh issue view "$issue_number" --json body --jq '.body')
-            case "$issue_body" in
-              *'<!-- broken-link-check-tracker -->'*) ;;
-              *) issue_number="" ;;
-            esac
-          fi
+          issue_number=$(gh issue list --state open --limit 100 --search 'Broken links found on www.kanvas.new in:title' --json number,title,body --jq 'first(.[] | select(.title == "Broken links found on www.kanvas.new" and (.body | contains("<!-- broken-link-check-tracker -->"))) | .number)')
           if [ "$(cat issue-mode.txt)" = "failure" ] && [ -n "$issue_number" ]; then
             # Keep the last good list in the issue body; flag the failed
             # check as a comment instead of overwriting it.
@@ -170,6 +165,14 @@ jobs:
             old_comment_ids=$(gh api --paginate "repos/$GH_REPO/issues/$issue_number/comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- broken-link-check-report-part -->"))) | .id')
           fi
           if [ -n "$issue_number" ]; then
+            # Post replacement parts first; only replace the body once
+            # every new part is posted, so a failed comment leaves the
+            # previous complete report intact.
+            for part in issue-part-*.md; do
+              if [ "$part" != "issue-part-001.md" ]; then
+                gh issue comment "$issue_number" --body-file "$part"
+              fi
+            done
             gh issue edit "$issue_number" --body-file issue-part-001.md
           else
             if ! issue_url=$(gh issue create --title "Broken links found on www.kanvas.new" --body-file issue-part-001.md --label "kind/bug" --label "help wanted"); then
@@ -177,12 +180,12 @@ jobs:
               issue_url=$(gh issue create --title "Broken links found on www.kanvas.new" --body-file issue-part-001.md)
             fi
             issue_number="${issue_url##*/}"
+            for part in issue-part-*.md; do
+              if [ "$part" != "issue-part-001.md" ]; then
+                gh issue comment "$issue_number" --body-file "$part"
+              fi
+            done
           fi
-          for part in issue-part-*.md; do
-            if [ "$part" != "issue-part-001.md" ]; then
-              gh issue comment "$issue_number" --body-file "$part"
-            fi
-          done
           # Remove the previous run's report parts only after the new list
           # is fully posted, so the issue never holds a partial list.
           for comment_id in $old_comment_ids; do
@@ -190,21 +193,14 @@ jobs:
           done
 
       - name: Close tracking issue when links are healthy
-        if: steps.lychee.outputs.exit_code == '0'
+        if: ${{ !cancelled() && steps.lychee.outcome == 'success' && steps.lychee.outputs.exit_code == '0' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          issue_number=$(gh issue list --state open --limit 100 --search 'Broken links found on www.kanvas.new in:title' --json number,title --jq 'first(.[] | select(.title == "Broken links found on www.kanvas.new") | .number)')
-          if [ -n "$issue_number" ]; then
-            issue_body=$(gh issue view "$issue_number" --json body --jq '.body')
-            case "$issue_body" in
-              *'<!-- broken-link-check-tracker -->'*) ;;
-              *) issue_number="" ;;
-            esac
-          fi
+          issue_number=$(gh issue list --state open --limit 100 --search 'Broken links found on www.kanvas.new in:title' --json number,title,body --jq 'first(.[] | select(.title == "Broken links found on www.kanvas.new" and (.body | contains("<!-- broken-link-check-tracker -->"))) | .number)')
           if [ -n "$issue_number" ]; then
             gh issue close "$issue_number" --comment "The latest broken link check found no broken links. Closing this issue."
           fi

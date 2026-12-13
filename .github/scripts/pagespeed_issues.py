@@ -200,7 +200,11 @@ def fetch_pagespeed(
     else:
         raise RuntimeError("set PAGESPEED_API_KEY or complete custom.pagespeed-insights setup")
 
-    opener = urllib.request.build_opener(NoRedirect()) if use_connector else urllib.request
+    opener = (
+        urllib.request.build_opener(NoRedirect())
+        if use_connector
+        else urllib.request.build_opener()
+    )
     last_error: Exception | None = None
     for attempt in range(retries):
         try:
@@ -350,8 +354,10 @@ def detail_lines(details: dict[str, Any], max_items: int = 5) -> list[str]:
         if not isinstance(item, dict):
             return 0
         for key in ("wastedBytes", "totalBytes", "duration", "total", "score", "reflowTime"):
+            if key not in item or item[key] is None:
+                continue
             try:
-                return float(item.get(key) or 0)
+                return float(item[key])
             except (TypeError, ValueError):
                 pass
         return 0
@@ -583,6 +589,10 @@ def existing_issue(repo: str, finding: Finding) -> dict[str, Any] | None:
             body = (item.get("body") or "").lower()
             if alias.lower() not in title:
                 continue
+            if "pagespeed-insights:v1" in body:
+                # A marked issue for a different audit/strategy/path;
+                # exact-marker matching above already handled our own.
+                continue
             if finding.host in title or finding.host in body or "homepage" in title or "home page" in title:
                 return item
     return None
@@ -810,6 +820,12 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         lighthouse = report.get("lighthouseResult") or {}
+        runtime_error = lighthouse.get("runtimeError") or {}
+        if not lighthouse or runtime_error.get("code"):
+            message = runtime_error.get("message") or "no Lighthouse result in report"
+            summary["errors"].append({"url": url, "error": message})
+            print(f"error: {url}: {message}", file=sys.stderr)
+            continue
         category_scores = {
             category.get("title") or category_id: score100(category.get("score"))
             for category_id, category in (lighthouse.get("categories") or {}).items()
@@ -882,6 +898,14 @@ def main(argv: list[str] | None = None) -> int:
                 audit_id: score100(audit.get("score"))
                 for audit_id, audit in (lighthouse.get("audits") or {}).items()
             }
+            audit_scores.update(
+                {
+                    category_id: score100(category.get("score"))
+                    for category_id, category in (
+                        lighthouse.get("categories") or {}
+                    ).items()
+                }
+            )
             try:
                 site_summary["closed_fixed"] = close_fixed_issues(
                     repo,

@@ -540,19 +540,30 @@ def search_issues(
     repo: str, query_terms: str, per_page: int = 50, state: str = "open"
 ) -> list[dict[str, Any]]:
     query = f"repo:{repo} is:issue is:{state} {query_terms}"
-    output = run_gh(
-        [
-            "api",
-            "-X",
-            "GET",
-            "search/issues",
-            "-f",
-            f"q={query}",
-            "-f",
-            f"per_page={per_page}",
-        ]
-    )
-    return json.loads(output).get("items") or []
+    # Paginate: a marker beyond the first page must not read as absent,
+    # or duplicate detection files a second issue for the same finding.
+    items: list[dict[str, Any]] = []
+    page = 1
+    while True:
+        output = run_gh(
+            [
+                "api",
+                "-X",
+                "GET",
+                "search/issues",
+                "-f",
+                f"q={query}",
+                "-f",
+                f"per_page={per_page}",
+                "-f",
+                f"page={page}",
+            ]
+        )
+        batch = json.loads(output).get("items") or []
+        items.extend(batch)
+        if len(batch) < per_page:
+            return items
+        page += 1
 
 
 def existing_issue(repo: str, finding: Finding) -> dict[str, Any] | None:
@@ -593,7 +604,18 @@ def existing_issue(repo: str, finding: Finding) -> dict[str, Any] | None:
                 # A marked issue for a different audit/strategy/path;
                 # exact-marker matching above already handled our own.
                 continue
-            if finding.host in title or finding.host in body or "homepage" in title or "home page" in title:
+            # Page identity, not just host: a legacy homepage issue must
+            # not suppress a finding for another path on the same host.
+            path = urllib.parse.urlparse(finding.url).path
+            if path in ("", "/"):
+                if (
+                    finding.host in title
+                    or finding.host in body
+                    or "homepage" in title
+                    or "home page" in title
+                ):
+                    return item
+            elif finding.url.lower() in body or path.lower() in title:
                 return item
     return None
 

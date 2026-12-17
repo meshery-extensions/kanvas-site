@@ -1,0 +1,58 @@
+name: PageSpeed Insights
+
+on:
+  schedule:
+    # Weekly, Saturdays 14:00 UTC (08:00 CST / 09:00 CDT).
+    - cron: "0 14 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: pagespeed-insights
+  cancel-in-progress: false
+
+jobs:
+  pagespeed-insights:
+    name: PageSpeed Insights
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # The vendored program is deterministic: it evaluates
+      # https://www.kanvas.new/ (desktop, Performance), files one
+      # non-duplicate issue per scored audit below 100 with labels read
+      # from this repo's issue template, suppresses won't-fix closures,
+      # and closes marker issues whose audit now scores 100. Its issue
+      # markers match the other PageSpeed automations, so runs dedupe
+      # against each other.
+      - name: Evaluate www.kanvas.new and file issues
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PAGESPEED_API_KEY}" ]; then
+            echo "::error::The PAGESPEED_API_KEY repository secret is not set. Add a Google Cloud API key with the PageSpeed Insights API enabled as the PAGESPEED_API_KEY secret (Settings > Secrets and variables > Actions) so this weekly check can run."
+            exit 1
+          fi
+          python3 .github/scripts/pagespeed_issues.py \
+            --credential-source env \
+            --create-issues \
+            --close-fixed \
+            --output-json pagespeed-summary.json \
+            https://www.kanvas.new/
+
+      - name: Upload PageSpeed summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pagespeed-summary
+          path: pagespeed-summary.json
+          retention-days: 30
+          if-no-files-found: warn

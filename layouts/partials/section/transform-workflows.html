@@ -146,7 +146,7 @@
                                                 <span class="initials">OA</span>
                                                 <span class="initials">JE</span>
                                             </div>
-                                            <button class="add-btn">
+                                            <button class="add-btn" aria-label="Add team member">
                                                 <i class="fas fa-plus"></i>
                                             </button>
                                         </div>
@@ -243,14 +243,14 @@
                                     <!-- Controls -->
                                     <div class="card-controls">
                                         <div class="playback-controls">
-                                            <button class="control-btn" id="tmdvr-btn-prev">
+                                            <button class="control-btn" id="tmdvr-btn-prev" aria-label="Previous event">
                                                 <i class="fas fa-backward-step"></i>
                                             </button>
-                                            <button class="control-btn pause-btn" id="tmdvr-btn-play">
+                                            <button class="control-btn pause-btn" id="tmdvr-btn-play" aria-label="Play or pause timeline">
                                                 <i id="tmdvr-icon-play" class="fas fa-play"></i>
                                                 <i id="tmdvr-icon-pause" class="fas fa-pause" style="display: none;"></i>
                                             </button>
-                                            <button class="control-btn" id="tmdvr-btn-next">
+                                            <button class="control-btn" id="tmdvr-btn-next" aria-label="Next event">
                                                 <i class="fas fa-forward-step"></i>
                                             </button>
                                         </div>
@@ -274,13 +274,37 @@
 
 <script>
 (function() {
+  var workflowTop = document.querySelector('.workflow-top');
   var section = document.querySelector('.gitops-card-section');
-  if (!section) return;
+  if (!workflowTop || !section) return;
 
   var nodes = section.querySelectorAll('.gitops-node');
   var flowBtn = section.querySelector('#gitops-flow-btn');
   var flowText = section.querySelector('.gitops-flow-btn-text');
   var flowing = true;
+  var manuallyPaused = false;
+
+  function applyFlowState(isRunning) {
+    flowing = isRunning;
+    section.classList.toggle('gitops-flow-paused', !isRunning);
+    if (flowBtn) {
+      flowBtn.setAttribute('aria-pressed', isRunning ? 'true' : 'false');
+    }
+    if (flowText) {
+      flowText.textContent = isRunning ? 'Pause' : 'Resume';
+    }
+  }
+
+  function syncFlowState() {
+    if (manuallyPaused) {
+      applyFlowState(false);
+      return;
+    }
+
+    var rect = workflowTop.getBoundingClientRect();
+    var isVisible = rect.bottom >= 0 && rect.top <= window.innerHeight;
+    applyFlowState(isVisible);
+  }
 
   nodes.forEach(function(node) {
     node.addEventListener('mouseenter', function() {
@@ -294,13 +318,30 @@
 
   if (flowBtn) {
     flowBtn.addEventListener('click', function() {
-      flowing = !flowing;
-      flowBtn.setAttribute('aria-pressed', flowing ? 'true' : 'false');
-      flowText.textContent = flowing ? 'Pause' : 'Resume';
-      section.classList.toggle('gitops-flow-paused', !flowing);
+      manuallyPaused = !manuallyPaused;
+      if (manuallyPaused) {
+        applyFlowState(false);
+      } else {
+        syncFlowState();
+      }
     });
   }
+
+  var visibilityObserver = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting) {
+        if (!manuallyPaused) {
+          applyFlowState(true);
+        }
+      } else {
+        applyFlowState(false);
+      }
+    });
+  }, { threshold: 0.25 });
+
+  visibilityObserver.observe(workflowTop);
 })();
+
 document.addEventListener("DOMContentLoaded", () => {
     const events = [
         { id: "1", timestamp: "0%", time: "09:00:12", title: "Deploy v2.4.1", description: "Frontend service updated with new auth flow", type: "deploy", service: "frontend", status: "success" },
@@ -324,10 +365,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let activeEvent = events[0];
     let scrubPosition = 0;
-    let isPlaying = false;
+    let autoPlayEnabled = false;
     let animRef = null;
+    let isAnimationPausedManually = false;
 
     // DOM Elements
+    const timelineEl = document.getElementById("timeline");
     const track = document.getElementById("tmdvr-track");
     const trackProgress = document.getElementById("tmdvr-track-progress");
     const scrubHead = document.getElementById("tmdvr-scrub-head");
@@ -350,29 +393,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnPrev = document.getElementById("tmdvr-btn-prev");
     const btnNext = document.getElementById("tmdvr-btn-next");
 
+    if (!timelineEl || !track || !eventMarkersContainer || !btnPlayPause) return;
+
     function renderMarkers() {
         eventMarkersContainer.innerHTML = "";
         events.forEach(ev => {
-            const isActive = ev.id === activeEvent.id;
             const marker = document.createElement("button");
-
-            let classes = ["tmdvr-marker"];
-            classes.push(ev.status);
-
-            if (isActive) {
-                classes.push("active");
-            }
-
-            marker.className = classes.join(" ");
+            marker.type = "button";
+            marker.className = `tmdvr-marker ${ev.status}`;
+            marker.setAttribute("aria-label", `Timeline event: ${ev.title}`);
             marker.style.left = ev.timestamp;
 
             marker.addEventListener("click", (e) => {
                 e.stopPropagation();
-                setActiveEvent(ev);
-                setScrubPosition(parseFloat(ev.timestamp));
-                setIsPlaying(false);
+                selectEvent(ev);
             });
             eventMarkersContainer.appendChild(marker);
+        });
+    }
+
+    function updateMarkers() {
+        const markers = eventMarkersContainer.querySelectorAll(".tmdvr-marker");
+        markers.forEach((marker, idx) => {
+            const isActive = events[idx].id === activeEvent.id;
+            marker.classList.toggle("active", isActive);
+            marker.setAttribute("aria-pressed", String(isActive));
         });
     }
 
@@ -401,18 +446,54 @@ document.addEventListener("DOMContentLoaded", () => {
     function setActiveEvent(ev) {
         activeEvent = ev;
         updateActiveEventUI();
-        renderMarkers();
+        updateMarkers();
     }
 
     function setIsPlaying(p) {
-        isPlaying = p;
-        if (isPlaying) {
+        autoPlayEnabled = p;
+        if (autoPlayEnabled) {
             iconPlay.style.display = "none";
             iconPause.style.display = "block";
         } else {
             iconPlay.style.display = "block";
             iconPause.style.display = "none";
         }
+        btnPlayPause.setAttribute("aria-label", autoPlayEnabled ? "Pause timeline" : "Play timeline");
+        btnPlayPause.setAttribute("aria-pressed", String(autoPlayEnabled));
+    }
+
+    function pausePlayback(manual = false) {
+        if (manual) isAnimationPausedManually = true;
+        setIsPlaying(false);
+        if (animRef !== null) {
+            cancelAnimationFrame(animRef);
+            animRef = null;
+        }
+    }
+
+    function selectEvent(ev) {
+        pausePlayback(true);
+        setActiveEvent(ev);
+        setScrubPosition(parseFloat(ev.timestamp));
+    }
+
+    function syncScrubPosition(pos) {
+        setScrubPosition(pos);
+        const passed = getLastPassedEvent(scrubPosition);
+        if (passed.id !== activeEvent.id) {
+            setActiveEvent(passed);
+        }
+    }
+
+    function startPlayback() {
+        if (animRef !== null) return;
+        if (scrubPosition >= 100) {
+            syncScrubPosition(0);
+        }
+        setIsPlaying(true);
+        const startStr = performance.now();
+        const posStr = scrubPosition;
+        animRef = requestAnimationFrame(() => playTick(startStr, posStr));
     }
 
     function getLastPassedEvent(pos) {
@@ -429,17 +510,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function handleScrub(e) {
         const rect = track.getBoundingClientRect();
+        if (rect.width <= 0) return;
         const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        setScrubPosition(x * 100);
-
-        const passed = getLastPassedEvent(scrubPosition);
-        if (passed.id !== activeEvent.id) {
-            setActiveEvent(passed);
-        }
+        syncScrubPosition(x * 100);
     }
 
     function playTick(start, startPos) {
-        if (!isPlaying) return;
+        if (!autoPlayEnabled) {
+            animRef = null;
+            return;
+        }
 
         const now = performance.now();
         const elapsed = now - start;
@@ -448,69 +528,103 @@ document.addEventListener("DOMContentLoaded", () => {
         if (newPos >= 100) {
             // Loop back to start instead of stopping
             const wrapStart = performance.now();
-            const wrapPos = 0;
-            setScrubPosition(0);
-            setActiveEvent(events[0]);
-            animRef = requestAnimationFrame(() => playTick(wrapStart, wrapPos));
+            syncScrubPosition(0);
+            animRef = requestAnimationFrame(() => playTick(wrapStart, 0));
             return;
         }
 
-        setScrubPosition(newPos);
-
-        const passed = getLastPassedEvent(newPos);
-        if (passed.id !== activeEvent.id) {
-            setActiveEvent(passed);
-        }
-
+        syncScrubPosition(newPos);
         animRef = requestAnimationFrame(() => playTick(start, startPos));
     }
 
     // Event Listeners
-    track.addEventListener("mousedown", (e) => {
-        handleScrub(e);
+    const scrubReleaseEvents = ["pointerup", "pointercancel", "blur"];
+    const scrubThresholdPx = 6;
+    let cleanupScrub = null;
+    track.addEventListener("pointerdown", (e) => {
+        if (cleanupScrub) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (e.target && e.target.closest && e.target.closest(".tmdvr-marker")) return;
 
-        const onMove = (ev) => handleScrub(ev);
-        const onUp = () => {
-            window.removeEventListener("mousemove", onMove);
-            window.removeEventListener("mouseup", onUp);
+        const isTouch = e.pointerType === "touch";
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const activePointerId = e.pointerId;
+        let isDragging = !isTouch;
+
+        if (isDragging) {
+            pausePlayback(true);
+            handleScrub(e);
+        }
+
+        const onMove = (ev) => {
+            if (activePointerId !== undefined && ev.pointerId !== activePointerId) return;
+            if (!isDragging) {
+                const dx = Math.abs(ev.clientX - startX);
+                const dy = Math.abs(ev.clientY - startY);
+                if (dx < scrubThresholdPx && dy < scrubThresholdPx) return;
+                if (dy > dx) {
+                    cleanupScrub();
+                    return;
+                }
+                isDragging = true;
+                pausePlayback(true);
+            }
+            handleScrub(ev);
+        };
+        const onUp = (ev) => {
+            if (ev && ev.type !== "blur" && activePointerId !== undefined && ev.pointerId !== activePointerId) return;
+            if (!isDragging && ev && ev.type === "pointerup") {
+                pausePlayback(true);
+                handleScrub(ev.clientX !== undefined ? ev : e);
+            }
+            cleanupScrub();
+        };
+        cleanupScrub = () => {
+            window.removeEventListener("pointermove", onMove);
+            scrubReleaseEvents.forEach((type) => window.removeEventListener(type, onUp));
+            cleanupScrub = null;
         };
 
-        window.addEventListener("mousemove", onMove);
-        window.addEventListener("mouseup", onUp);
+        window.addEventListener("pointermove", onMove);
+        scrubReleaseEvents.forEach((type) => window.addEventListener(type, onUp));
     });
 
     btnPlayPause.addEventListener("click", () => {
-        if (isPlaying) {
-            setIsPlaying(false);
-            if (animRef) cancelAnimationFrame(animRef);
+        if (autoPlayEnabled) {
+            pausePlayback(true);
         } else {
-            if (scrubPosition >= 100) {
-                setScrubPosition(0);
-                setActiveEvent(events[0]);
-            }
-            setIsPlaying(true);
-            const startStr = performance.now();
-            const posStr = scrubPosition;
-            animRef = requestAnimationFrame(() => playTick(startStr, posStr));
+            isAnimationPausedManually = false;
+            startPlayback();
         }
     });
 
     function jumpTo(direction) {
         const currentIdx = events.findIndex(e => e.id === activeEvent.id);
         const newIdx = direction === "prev" ? Math.max(0, currentIdx - 1) : Math.min(events.length - 1, currentIdx + 1);
-        setActiveEvent(events[newIdx]);
-        setScrubPosition(parseFloat(events[newIdx].timestamp));
-        setIsPlaying(false);
-        if (animRef) cancelAnimationFrame(animRef);
+        selectEvent(events[newIdx]);
     }
 
     btnPrev.addEventListener("click", () => jumpTo("prev"));
     btnNext.addEventListener("click", () => jumpTo("next"));
 
     // Initial render
+    renderMarkers();
     setActiveEvent(events[0]);
     setScrubPosition(0);
-    setIsPlaying(true);
-    animRef = requestAnimationFrame(() => playTick(performance.now(), 0));
+    setIsPlaying(false);
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timelineObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                if (isAnimationPausedManually || prefersReducedMotion) return;
+                startPlayback();
+            } else {
+                pausePlayback(false);
+            }
+        });
+    }, { threshold: 0.5 });
+    timelineObserver.observe(timelineEl);
 });
 </script>

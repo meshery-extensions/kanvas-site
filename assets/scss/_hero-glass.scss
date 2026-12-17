@@ -17,8 +17,6 @@
   --glass: rgba(12, 19, 33, 0.72);
   --glass-soft: rgba(14, 22, 36, 0.5);
   --border: rgba(255, 255, 255, 0.18);
-  --cursor-x: 50vw;
-  --cursor-y: 20vh;
   --tilt-x: 0deg;
   --tilt-y: 0deg;
 }
@@ -34,11 +32,7 @@ body {
   font-family: "Qanelas Soft", "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
   color: var(--text);
-  background: radial-gradient(
-      1200px circle at var(--cursor-x) var(--cursor-y),
-      rgba(0, 34, 30, 0.18),
-      transparent 60%
-    ),
+  background: radial-gradient(1200px circle at 50vw 20vh, rgba(0, 34, 30, 0.18), transparent 60%),
     radial-gradient(900px circle at 85% 15%, rgba(0, 211, 169, 0.2), transparent 60%),
     radial-gradient(800px circle at 15% 80%, rgba(158, 255, 236, 0.16), transparent 55%),
     linear-gradient(180deg, #041013 0%, #0a151c 55%, #0b1c24 100%);
@@ -168,7 +162,7 @@ main {
   margin-top: 40px;
   padding: 72px;
   transform: perspective(1200px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition: transform 0.35s ease;
+  will-change: transform;
   transform-style: preserve-3d;
 }
 
@@ -309,32 +303,31 @@ main {
 }
 
 .node--a {
-  top: 24px;
-  left: 32px;
+  top: 27px;
+  left: 43px;
 }
 
 .node--b {
-  top: 48px;
-  right: 168px;
+  top: 45px;
+  left: 223px;
   background: linear-gradient(120deg, rgba(158, 255, 236, 0.9), rgba(0, 179, 159, 0.9));
 }
 
 .node--c {
-  bottom: 36px;
-  left: 64px;
-  background: radial-gradient( circle at 30% 130%, rgba(23, 36, 33, 0.9), rgba(91, 24, 1, 0.9));
+  bottom: 32px;
+  left: 72px;
+  background: radial-gradient(circle at 30% 130%, rgba(23, 36, 33, 0.9), rgba(91, 24, 1, 0.9));
 }
 
 .node--d {
-  bottom: 68px;
-  right: 106px;
+  bottom: 65px;
+  left: 281px;
 }
 
 .node--e {
-  bottom: 96px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: linear-gradient(40deg, rgba(91, 24, 1, 1),  rgba(0, 179, 159, 0.8), rgba(0, 179, 159, 0.8));
+  bottom: 92px;
+  left: 207px;
+  background: linear-gradient(40deg, rgba(91, 24, 1, 1), rgba(0, 179, 159, 0.8), rgba(0, 179, 159, 0.8));
 }
 
 .connector {
@@ -587,10 +580,6 @@ main {
   opacity: 1;
 }
 
-[data-tilt] {
-  transform: perspective(1200px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition: transform 0.35s ease;
-}
 
 .tilt {
   transform-style: preserve-3d;
@@ -833,6 +822,20 @@ main {
     padding: 44px 28px;
   }
 
+  .hero-content {
+    text-align: center;
+  }
+
+  .hero-content p {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .hero-content .pill {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
   .cta-section {
     padding: 40px 28px;
   }
@@ -850,11 +853,13 @@ main {
   .cta .button.primary {
     flex: 1 1 calc(50% - 6px);
     order: 1;
+    justify-content: center;
   }
 
   .cta .button.ghost:not(.subtle) {
     flex: 1 1 calc(50% - 6px);
     order: 2;
+    justify-content: center;
   }
 
   /* Row 2: Watch Videos (C) - centered */
@@ -873,9 +878,9 @@ main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *:not([class*="gitops-connector-flow"]):not(.gitops-status-badge),
+  *:not([class*="gitops-connector-flow"]):not(.gitops-status-badge)::before,
+  *:not([class*="gitops-connector-flow"]):not(.gitops-status-badge)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

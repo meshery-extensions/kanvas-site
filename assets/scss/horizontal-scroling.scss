@@ -1,10 +1,11 @@
 .scroll-container {
   display: flex;
-  
+
   .horizontal {
     margin-top: 2rem;
     height: 100vh;
-    width: 100vw;
+    width: 100%;
+    position: relative;
     display: grid;
     flex-shrink: 0;
     place-items: center;
@@ -14,7 +15,7 @@
 /* Base style for all screens */
 #Screen1, #Screen2, #Screen3, #Screen4 {
   display: flex;
-  align-items: center; 
+  align-items: center;
   justify-content: center;
 }
 
@@ -34,57 +35,61 @@
   }
 }
 
-.image-group:has(#Relationship) {
-  margin-left: 18rem; /* Moves BOTH the tag and the image together */
-}
+@media (min-width: 1080px) and (prefers-reduced-motion: no-preference) {
+  .image-group:has(#Relationship) {
+    margin-left: 18rem; /* Moves BOTH the tag and the image together */
+  }
 
-/* SCREEN 1 POSITIONS */
-#DragDropGif { width: 500px; height: auto; }
-#Relationship { height: 400px; margin-left: 0; }
+  /* SCREEN 1 POSITIONS */
+  #DragDropGif { width: 500px; height: auto; }
+  #Relationship { height: 400px; margin-left: 0; }
 
-/* SCREEN 2 POSITIONS */
-.image-group:has(#comment-dock) {
-  margin-left: -35rem;
-  margin-right: 2rem;
-  margin-bottom: -35rem;
-}
-#comment-dock { width: 500px; height: auto; }
+  /* SCREEN 2 POSITIONS */
+  .image-group:has(#comment-dock) {
+    margin-left: -35rem;
+    margin-right: 2rem;
+    margin-bottom: -35rem;
+  }
+  #comment-dock { width: 500px; height: auto; }
 
-.image-group:has(#comment-section) {
-  margin-bottom: 10rem;
-}
-#comment-section { height: 400px; width: auto; }
+  .image-group:has(#comment-section) {
+    margin-bottom: 10rem;
+  }
+  #comment-section { height: 400px; width: auto; }
 
-/* SCREEN 3 POSITIONS */
-.image-group:has(#deployment-pipeline) {
-  margin-left: -45rem;
-  margin-bottom: -30rem;
-}
-#deployment-pipeline { width: 500px; }
+  /* SCREEN 3 POSITIONS */
+  .image-group:has(#deployment-pipeline) {
+    margin-left: -45rem;
+    margin-bottom: -30rem;
+  }
+  #deployment-pipeline { width: 500px; }
 
-.image-group:has(#validate) {
-  margin-left: 5rem;
-  margin-bottom: 20rem;
-}
-#validate { width: 600px; height: auto; }
+  .image-group:has(#validate) {
+    margin-left: 5rem;
+    margin-bottom: 20rem;
+  }
+  #validate { width: 600px; height: auto; }
 
-.image-group:has(#Deploy) {
-  margin-left: 15rem;
-  margin-bottom: -10rem;
-}
-#Deploy { width: 500px; height: auto; }
+  .image-group:has(#Deploy) {
+    margin-left: 15rem;
+    margin-bottom: -10rem;
+  }
+  #Deploy { width: 500px; height: auto; }
 
-/* SCREEN 4 POSITIONS */
-.image-group:has(#undeploy) {
-  margin-bottom: -10rem;
-}
-#undeploy { width: 500px; height: auto; }
+  /* SCREEN 4 POSITIONS */
+  .image-group:has(#undeploy) {
+    margin-bottom: -10rem;
+  }
+  #undeploy { width: 500px; height: auto; }
 
-.image-group:has(#clonning) {
-  margin-left: 10rem;
-  margin-bottom: 10rem;
+  .image-group:has(#clonning) {
+    margin-left: 10rem;
+    margin-bottom: 10rem;
+  }
+  #clonning { width: 600px; height: auto; }
+
+  .scroll-container .image-group img { display: block; max-width: 100%; object-fit: contain; }
 }
-#clonning { width: 600px; height: auto; }
 
 .scroll-arrow {
   position: absolute;
@@ -100,4 +105,15 @@
 #arrow-path {
   stroke-dasharray: 1000;
   stroke-dashoffset: 1000; /* Hidden by default */
+}
+
+.scroll-container { overflow: hidden; }
+
+@media (max-width: 1079px), (prefers-reduced-motion: reduce) {
+  .scroll-container { display: block; overflow: visible; }
+  .scroll-container .horizontal { display: block; width: 100%; height: auto; padding: 1rem; }
+  .scroll-container :is(#Screen1, #Screen2, #Screen3, #Screen4) { display: grid; gap: 1rem; justify-items: center; }
+  .scroll-container figure.image-group { margin: 0; width: 100%; max-width: 38rem; min-width: 0; }
+  .scroll-container .image-group img { display: block; max-width: 100%; height: auto; }
+  .scroll-container .scroll-arrow { display: none; }
 }

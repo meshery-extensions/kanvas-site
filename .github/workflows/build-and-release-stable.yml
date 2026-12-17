@@ -138,7 +138,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@master
         with:
-          go-version: "1.23"
+          go-version-file: go.mod
       - name: goreleaser with tag
         uses: goreleaser/goreleaser-action@v6
         env:
@@ -200,7 +200,7 @@ jobs:
     name: Deploy CNCF Playground
     uses: meshery/meshery/.github/workflows/cncf-playground-deploy-meshery.yaml@master
     with:
-      image: layer5/meshery:playground-${GITHUB_REF/refs\/tags\//}
+      image: "meshery/meshery:playground-${{ github.ref_name }}"
     secrets: inherit
   email-on-failure:
     needs: [update-rest-api-docs, update-graphql-docs, build, ctlrelease, call-dde-release-workflow, call-helm-chart-releaser, email-meshery-release-notes-workflow, call-cncf-playground-rollout]

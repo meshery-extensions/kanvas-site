@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://meshery.io/kanvas">
+  <a href="https://www.kanvas.new">
     <img src="static/brand/kanvas/horizontal/kanvas-horizontal-color.svg" width="400px" />
   </a>
 </p>

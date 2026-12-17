@@ -31,9 +31,11 @@ Hugo dev server runs at `http://localhost:1313` by default.
 2. **customers** — Infinite GSAP marquee of company logos
 3. **hero** — Large "Step aside, YAML" heading with counters
 4. **demo** — YouTube embed + feature card + persona cards
-5. **capabilities** — 9-card feature grid
-6. **community** — 5-card community links grid
-7. **browser** — Mock macOS browser with rotating 3D logo
+5. **transform-workflows** — GitOps pipeline, collaboration workspace, and timeline DVR cards
+6. **capabilities** — 6-card feature grid
+7. **community** — 5-card community links grid
+8. **feedback** — 4-card user testimonials grid
+9. **browser** — Mock macOS browser with rotating 3D logo
 
 ### Styling
 - Pure SCSS (no Tailwind) — `_variables_project.scss` defines color palette, fonts, spacing

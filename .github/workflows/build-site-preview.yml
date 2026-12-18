@@ -69,6 +69,7 @@ jobs:
           HUGO_ENVIRONMENT: production
           HUGO_ENV: production
           HUGO_PREVIEW: "true"
+          HUGO_RELATIVEURLS: "false"
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]

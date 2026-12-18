@@ -11,31 +11,38 @@ PREFIX = '/pr-preview/pr-7/'
 
 
 class PreviewLinkTests(unittest.TestCase):
-    def problems(self, html='', css=''):
+    def problems(self, files):
         with tempfile.TemporaryDirectory() as directory:
-            (Path(directory) / 'index.html').write_text(html)
-            (Path(directory) / 'site.css').write_text(css)
+            for name, content in files.items():
+                path = Path(directory, name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
             return links.check(directory, PREFIX)
 
-    def test_accepts_relative_prefixed_external_and_protocol_relative_references(self):
-        html = ('<a href="../">Home</a><img src="images/a.svg">'
-                '<script src="/pr-preview/pr-7/scripts/main.js"></script>'
-                '<a href="https://example.com/x">x</a><script src="//cdn.example/x.js"></script>'
-                '<a href="/pr-preview/pr-7/">root</a>')
-        css = "@font-face{src:url('../fonts/a.otf')} a{background:url(https://example.com/a.png)}"
-        self.assertEqual(self.problems(html, css), [])
+    def site(self, home_head, about_head, css=''):
+        return {
+            'index.html': f'<html><head>{home_head}</head><a href=/pr-preview/pr-7/about/>About</a></html>',
+            'about/index.html': f'<html><head>{about_head}</head><a href=/pr-preview/pr-7/>Home</a></html>',
+            'scripts/main.js': '', 'images/a.svg': '<svg/>', 'fonts/a.otf': '', 'scss/site.css': css,
+        }
 
-    def test_rejects_root_absolute_references_that_leave_the_preview(self):
-        html = ('<link href="/favicons/a.png"><script src="/scripts/main.js"></script>'
-                '<a href="/">Home</a><meta content="/favicons/browserconfig.xml">'
-                '<img srcset="/images/a.webp 1x, images/b.webp 2x">')
-        found = self.problems(html, "a{src:url('/fonts/a.otf')}")
-        self.assertEqual(len(found), 6, found)
+    def test_accepts_links_that_resolve_inside_the_preview_from_home_and_nested_pages(self):
+        files = self.site(
+            '<script src=/pr-preview/pr-7/scripts/main.js></script><img src=/pr-preview/pr-7/images/a.svg>'
+            '<link rel=stylesheet href=/pr-preview/pr-7/scss/site.css><a href=https://example.com/x>x</a>',
+            '<script src=../scripts/main.js></script><img src=../images/a.svg><script src=//cdn.example/x.js></script>',
+            "@font-face{src:url('../fonts/a.otf')} a{background:url(https://example.com/a.png)}")
+        self.assertEqual(self.problems(files), [])
 
-    def test_rejects_unquoted_attributes_as_written_by_the_html_minifier(self):
-        html = ('<a href=/ class=x><script src=/scripts/main.js></script><img src=/customers/a.svg>'
-                '<a href=../ok><script src=/pr-preview/pr-7/scripts/main.js></script>')
-        found = self.problems(html)
+    def test_rejects_root_absolute_references_outside_the_preview(self):
+        files = self.site('<link href="/favicons/a.png"><script src="/scripts/main.js"></script><a href="/">Home</a>',
+                          '<img src=/images/a.svg>', "a{background:url('/fonts/a.otf')}")
+        self.assertEqual(len(self.problems(files)), 5)
+
+    def test_rejects_relative_links_that_duplicate_the_preview_mount_or_miss_the_build(self):
+        files = self.site('<script src=./pr-preview/pr-7/scripts/main.js></script><img src=images/missing.svg>',
+                          '<script src=../pr-preview/pr-7/scripts/main.js></script>')
+        found = self.problems(files)
         self.assertEqual(len(found), 3, found)
 
     def test_fails_when_the_build_is_missing_or_has_no_pages(self):

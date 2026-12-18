@@ -1,11 +1,11 @@
-"""Fail when built preview files reference local resources outside the preview prefix."""
+"""Resolve built preview references as a browser would and fail on any that leave the preview or miss."""
 import re
 import sys
 from html.parser import HTMLParser
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urljoin, urlsplit
 
-CSS_URL = re.compile(r'url\(\s*["\']?(/[^/"\')][^"\')]*)["\']?\s*\)', re.I)
-LOCAL = re.compile(r"/(?!/)")
+CSS_URL = re.compile(r'url\(\s*["\']?([^"\')\s]+)["\']?\s*\)', re.I)
 URL_ATTRS = {"src", "href", "poster", "action", "content"}
 
 
@@ -16,32 +16,42 @@ class Refs(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         for name, value in attrs:
+            value = (value or "").strip()
             if not value:
                 continue
-            value = value.strip()
             if name == "srcset":
-                self.refs += [c.split()[0] for c in value.split(",") if c.split()]
-            elif name in URL_ATTRS or name.startswith("data-"):
-                self.refs.append(value)
+                self.refs += [(c.split()[0], True) for c in value.split(",") if c.split()]
+            elif name == "href" and tag == "a" or name in {"action", "content"} or name.startswith("data-"):
+                self.refs.append((value, False))
+            elif name in URL_ATTRS:
+                self.refs.append((value, True))
 
     handle_startendtag = handle_starttag
 
 
-def escapes(ref, prefix):
-    if not LOCAL.match(ref):
-        return False
-    return not (ref == prefix.rstrip("/") or ref.startswith(prefix))
+def is_local(ref):
+    parts = urlsplit(ref)
+    return not parts.scheme and not parts.netloc and bool(parts.path)
+
+
+def target_file(root, prefix, url_path):
+    relative = unquote(url_path[len(prefix):])
+    candidate = Path(root, *PurePosixPath(relative).parts)
+    return candidate if candidate.is_file() else candidate / "index.html"
 
 
 def check(root, prefix):
     root = Path(root)
     if not root.is_dir():
         raise FileNotFoundError(f"Preview build directory does not exist: {root}")
+    prefix = "/" + prefix.strip("/") + "/"
     problems = []
     pages = 0
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.suffix not in {".html", ".css"}:
             continue
+        relative = path.relative_to(root).as_posix()
+        base = prefix + relative
         text = path.read_text(encoding="utf-8", errors="replace")
         if path.suffix == ".html":
             pages += 1
@@ -50,10 +60,15 @@ def check(root, prefix):
             parser.close()
             refs = parser.refs
         else:
-            refs = CSS_URL.findall(text)
-        for ref in refs:
-            if escapes(ref, prefix):
-                problems.append(f"{path.relative_to(root)}: {ref}")
+            refs = [(ref, True) for ref in CSS_URL.findall(text)]
+        for ref, must_exist in refs:
+            if not is_local(ref):
+                continue
+            resolved = urlsplit(urljoin(base, ref)).path
+            if not (resolved + "/").startswith(prefix):
+                problems.append(f"{relative}: {ref} resolves to {resolved}, outside {prefix}")
+            elif must_exist and not target_file(root, prefix, resolved).is_file():
+                problems.append(f"{relative}: {ref} resolves to {resolved}, which was not built")
     if not pages:
         raise FileNotFoundError(f"Preview build contains no HTML pages: {root}")
     return problems
@@ -66,5 +81,5 @@ if __name__ == "__main__":
         print(error, file=sys.stderr)
         sys.exit(1)
     for line in found:
-        print(f"root-absolute reference outside {sys.argv[2]}: {line}", file=sys.stderr)
+        print(f"broken preview reference: {line}", file=sys.stderr)
     sys.exit(1 if found else 0)

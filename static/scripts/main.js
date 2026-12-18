@@ -650,6 +650,33 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
+function initStoryboard() {
+    const container = document.querySelector(".scroll-container");
+    if (!container || !window.gsap || !window.ScrollTrigger) return;
+    const panels = gsap.utils.toArray(".horizontal", container);
+    if (panels.length < 2) return;
+    // Small screens and reduced-motion users get an unpinned, vertical storyboard.
+    const motion = gsap.matchMedia();
+    motion.add("(min-width: 1080px) and (prefers-reduced-motion: no-preference)", () => {
+        gsap.to(panels, {
+            xPercent: -100 * (panels.length - 1),
+            ease: "none",
+            scrollTrigger: { trigger: container, pin: true, scrub: 1, end: () => `+=${(panels.length - 1) * container.clientWidth}` },
+        });
+        const arrow = container.querySelector("#arrow-path");
+        const screen = container.querySelector("#Screen1");
+        if (!arrow || !screen) return;
+        const length = arrow.getTotalLength();
+        gsap.set(arrow, { strokeDasharray: length, strokeDashoffset: length });
+        gsap.to(arrow, {
+            strokeDashoffset: 0,
+            ease: "none",
+            scrollTrigger: { trigger: screen, start: "top 60%", end: "top 20%", scrub: 1 },
+        });
+    });
+}
+
 window.addEventListener("load", () => {
     initScrollAnimations();
+    initStoryboard();
 });

@@ -23,5 +23,6 @@ jobs:
           persist-credentials: false
       - run: node --test .github/scripts/preview-plan.test.cjs
       - run: python3 .github/scripts/test_extract_preview.py
+      - run: python3 -B .github/scripts/test_preview_budget.py
       - run: python3 -I .github/scripts/test_check_preview_links.py
       - run: bash .github/scripts/test-publish-preview.sh

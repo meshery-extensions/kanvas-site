@@ -5,7 +5,7 @@ src=$(cd "$(dirname "$0")" && pwd)
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 export GITHUB_WORKSPACE="$root/work" RUNNER_TEMP="$root/temp" GITHUB_REPOSITORY=example/production
-export PR_NUMBER=8 HEAD_REPO_ID=42 PREVIEW_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+export GITHUB_RUN_ID=501 GITHUB_RUN_ATTEMPT=1 PR_NUMBER=8 HEAD_REPO_ID=42 PREVIEW_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 export GITHUB_OUTPUT="$root/result" FAKE_PR_STATE="$root/pr" MODE=publish
 mkdir -p "$root/bin" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/preview-static"
 printf '%s\n' '#!/bin/sh' 'cat "$FAKE_PR_STATE"' > "$root/bin/gh"
@@ -32,7 +32,7 @@ bash "$src/publish-preview.sh"
 grep -qx 'complete=true' "$GITHUB_OUTPUT"
 MODE=remove bash "$src/publish-preview.sh"
 [[ -f pr-preview/pr-8/index.html ]]
-printf 'closed\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+printf 'closed\tother-base\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
 MODE=remove bash "$src/publish-preview.sh"
 [[ ! -e pr-preview/pr-8 && -f pr-preview/pr-1/index.html && $(<index.html) == 'Host configuration' ]]
 
@@ -92,70 +92,57 @@ PR_NUMBER=$first bash "$src/publish-preview.sh"
 [[ -e "$FAKE_PR_STATE.closed-on-push" && $(preview_ref) != "$before" ]]
 git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
 [[ ! -e pr-preview/pr-$first ]]
-grep -qx 'result_mode=remove' "$GITHUB_OUTPUT"
+grep -qx 'result_mode=rollback' "$GITHUB_OUTPUT"
 after=$(preview_ref)
 PR_NUMBER=$first MODE=remove bash "$src/publish-preview.sh"
 [[ $(preview_ref) == "$after" ]]
 
-# Post-write reconciliation. Each case publishes PR 31 while the destination
-# changes the PR's state after the push, then checks what remains at the tip.
-rm -f "$hook" "$hook".*
-clear_hooks() { rm -f "$root/pages.git/hooks/pre-receive" "$root/pages.git/hooks/post-receive"; }
-sync_tip() { git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD; }
-race_case() { # <new state line> : change state on first push
-  clear_hooks; rm -f "$FAKE_PR_STATE.raced"
+# New head or base can also arrive during the push. Remove only this run's
+# version and leave unrelated previews and the Pages root unchanged.
+cat > "$hook" <<'HOOK'
+#!/bin/sh
+if [ ! -e "$FAKE_PR_STATE.changed-on-push" ]; then
+  touch "$FAKE_PR_STATE.changed-on-push"
+  printf 'open\t%s\t42\t%s\n' "$CHANGED_BASE" "$CHANGED_SHA" > "$FAKE_PR_STATE"
+fi
+HOOK
+for scenario in head base; do
+  if [[ "$scenario" == head ]]; then
+    export CHANGED_BASE=master CHANGED_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  else
+    export CHANGED_BASE=other-base CHANGED_SHA="$PREVIEW_SHA"
+  fi
+  rm -f "$FAKE_PR_STATE.changed-on-push" "$GITHUB_OUTPUT"
   printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
-  cat > "$root/pages.git/hooks/pre-receive" <<HOOK
-#!/bin/sh
-if [ ! -e "$FAKE_PR_STATE.raced" ]; then touch "$FAKE_PR_STATE.raced"; printf '%b\n' '$1' > "$FAKE_PR_STATE"; fi
-HOOK
-  chmod +x "$root/pages.git/hooks/pre-receive"
-  rm -f "$GITHUB_OUTPUT"
-  PR_NUMBER=31 bash "$src/publish-preview.sh"
-  sync_tip
-}
-# Changed head and retargeted base both withdraw this writer's own preview.
-race_case "open\tmaster\t42\tcccccccccccccccccccccccccccccccccccccccc"
-[[ ! -e pr-preview/pr-31 && $(<index.html) == 'Host configuration' && ! -e "$GITHUB_OUTPUT" ]]
-race_case "open\tdevelop\t42\t$PREVIEW_SHA"
-[[ ! -e pr-preview/pr-31 && $(<index.html) == 'Host configuration' && ! -e "$GITHUB_OUTPUT" ]]
-# A close of a retargeted PR is still cleaned up (identity, not the old base).
-mkdir -p pr-preview/pr-32 && printf x > pr-preview/pr-32/index.html
-git add . && git commit --signoff -qm 'pr 32' && git push -q origin HEAD:gh-pages
-printf 'closed\tdevelop\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
-clear_hooks
-PR_NUMBER=32 MODE=remove bash "$src/publish-preview.sh"
-sync_tip
-[[ ! -e pr-preview/pr-32 && $(<index.html) == 'Host configuration' ]]
-# Another writer's replacement at the same path must be left intact.
-clear_hooks; rm -f "$FAKE_PR_STATE.raced"
-printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
-cat > "$root/pages.git/hooks/pre-receive" <<HOOK
-#!/bin/sh
-if [ ! -e "$FAKE_PR_STATE.raced" ]; then touch "$FAKE_PR_STATE.raced"; printf 'open\tmaster\t42\tdddddddddddddddddddddddddddddddddddddddd\n' > "$FAKE_PR_STATE"; fi
-HOOK
-cat > "$root/pages.git/hooks/post-receive" <<'HOOK'
-#!/bin/sh
-[ -e "$GIT_DIR/replaced" ] && exit 0
-touch "$GIT_DIR/replaced"
-export GIT_INDEX_FILE="$GIT_DIR/tmp-index"
-unset GIT_QUARANTINE_PATH
-git read-tree refs/heads/gh-pages
-blob=$(printf 'Replacement' | git hash-object -w --stdin)
-git update-index --add --cacheinfo 100644,"$blob",pr-preview/pr-33/index.html
-tree=$(git write-tree)
-commit=$(git commit-tree "$tree" -p refs/heads/gh-pages -m replacement)
-git update-ref refs/heads/gh-pages "$commit"
-rm -f "$GIT_INDEX_FILE"
-HOOK
-chmod +x "$root/pages.git/hooks/"*-receive
-PR_NUMBER=33 bash "$src/publish-preview.sh"
-sync_tip
-[[ $(<pr-preview/pr-33/index.html) == 'Replacement' ]]
-clear_hooks
+  PR_NUMBER=30 GITHUB_RUN_ATTEMPT=2 bash "$src/publish-preview.sh"
+  git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
+  [[ ! -e pr-preview/pr-30 && $(<index.html) == 'Host configuration' ]]
+  grep -qx 'result_mode=rollback' "$GITHUB_OUTPUT"
+done
 
-# Aggregate budget: an oversized host fails before anything is pushed.
-before=$(preview_ref)
+# Even if another writer replaces the just-published subtree before the fetch
+# for rollback, the publisher may not delete that newer version.
+rm -f "$hook" "$GITHUB_OUTPUT"
 printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
-if PR_NUMBER=34 PREVIEW_BUDGET_BYTES=10 bash "$src/publish-preview.sh" 2>/dev/null; then exit 1; fi
-[[ $(preview_ref) == "$before" ]]
+post="$root/pages.git/hooks/post-receive"
+cat > "$post" <<'HOOK'
+#!/usr/bin/env bash
+set -eu
+[[ ! -e "$FAKE_PR_STATE.external-writer" ]] || exit 0
+touch "$FAKE_PR_STATE.external-writer"
+printf 'open\tmaster\t42\t%s\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > "$FAKE_PR_STATE"
+branch=refs/heads/gh-pages
+commit=$(git rev-parse "$branch")
+export GIT_INDEX_FILE="$FAKE_PR_STATE.external-index"
+export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.invalid
+export GIT_COMMITTER_NAME=Fixture GIT_COMMITTER_EMAIL=fixture@example.invalid
+git read-tree "$commit"
+blob=$(printf 'Other version\n' | git hash-object -w --stdin)
+git update-index --add --cacheinfo "100644,$blob,pr-preview/pr-31/index.html"
+next=$(git commit-tree "$(git write-tree)" -p "$commit" -m 'Replace fixture preview')
+git update-ref "$branch" "$next" "$commit"
+HOOK
+chmod +x "$post"
+PR_NUMBER=31 GITHUB_RUN_ATTEMPT=3 bash "$src/publish-preview.sh"
+git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
+[[ $(<pr-preview/pr-31/index.html) == 'Other version' && ! -e "$GITHUB_OUTPUT" ]]

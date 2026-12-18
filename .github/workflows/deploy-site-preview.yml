@@ -5,7 +5,6 @@ on:
     workflows: [Build Site Preview]
     types: [completed]
   pull_request_target:
-    branches: [master]
     types: [closed]
 
 permissions:
@@ -63,7 +62,7 @@ jobs:
             if (context.eventName === 'pull_request_target') {
               const pr = context.payload.pull_request;
               if (context.payload.action === 'closed' && pr.state === 'closed' &&
-                  pr.base.repo.id === repo.id && pr.base.ref === 'master' && Number.isSafeInteger(pr.number) && pr.number > 0) {
+                  pr.base.repo.id === repo.id && Number.isSafeInteger(pr.number) && pr.number > 0) {
                 core.setOutput('number', String(pr.number));
                 core.setOutput('mode', 'remove');
               }
@@ -165,16 +164,18 @@ jobs:
             }
             const number = Number(process.env.PR_NUMBER);
             const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
-            if (process.env.MODE === 'publish' && pr.state === 'open' && pr.head.sha === process.env.PREVIEW_SHA) {
+            if (process.env.MODE === 'publish' && pr.state === 'open' && pr.base.ref === 'master' && pr.head.sha === process.env.PREVIEW_SHA) {
               await update(number, `Preview: ${process.env.PREVIEW_ORIGIN}/pr-preview/pr-${number}/\n\nCommit: \`${process.env.PREVIEW_SHA}\`. The Pages deployment may take a moment.`);
-            } else if (process.env.MODE === 'remove' && pr.state === 'closed') {
-              await update(number, 'This pull request is closed. Its preview has been removed.');
             }
             const { previewAbsent } = require('./.github/scripts/preview-plan.cjs');
             const evicted = process.env.REMOVED_PRS.split(/\s+/).filter(value => /^[1-9][0-9]*$/.test(value));
-            if (evicted.length) {
+            if (evicted.length || process.env.MODE !== 'publish') {
               const [owner, repo] = process.env.PREVIEW_REPOSITORY.split('/');
               const { data: branch } = await github.rest.repos.getBranch({ owner, repo, branch: 'gh-pages' });
+              if (process.env.MODE !== 'publish' && await previewAbsent(github.rest.repos.getContent, { owner, repo, ref: branch.commit.sha, number })) {
+                if (pr.state === 'closed') await update(number, 'This pull request is closed. Its preview has been removed.');
+                else if (process.env.MODE === 'rollback') await update(number, 'This preview was removed because the pull request changed during publication.');
+              }
               for (const old of evicted) {
                 if (!await previewAbsent(github.rest.repos.getContent, { owner, repo, ref: branch.commit.sha, number: Number(old) })) continue;
                 await update(Number(old), 'This preview was removed to retain the six most recent previews. A new commit will build it again.');

@@ -4,6 +4,12 @@
 set -euo pipefail
 [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
 path="pr-preview/pr-$PR_NUMBER"
+script_dir=$(cd "$(dirname "$0")" && pwd)
+case "$MODE" in
+  publish) [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]*$ && "${GITHUB_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]*$ ]] ;;
+  remove) ;;
+  *) exit 2 ;;
+esac
 
 read_current() {
   local current
@@ -19,17 +25,17 @@ read_current() {
   fi
 }
 
+publication_current() {
+  [[ "$state" == open && "$base" == master && "$head_repo" == "$HEAD_REPO_ID" && "$head_sha" == "$PREVIEW_SHA" ]]
+}
+
 still_current() {
   read_current || return $?
-  if [[ "$MODE" == reconcile ]]; then
-    true
-  elif [[ "$MODE" == remove ]]; then
-    # Closure is the only requirement; a retargeted PR must still be cleaned up.
-    [[ "$state" == closed ]]
-  else
-    [[ "$MODE" == publish && "$state" == open && "$base" == master &&
-       "$head_repo" == "$HEAD_REPO_ID" && "$head_sha" == "$PREVIEW_SHA" ]]
-  fi
+  case "$MODE" in
+    remove) [[ "$state" == closed ]] ;;
+    publish) publication_current ;;
+    rollback) ! publication_current ;;
+  esac
 }
 
 # Exit quietly when superseded (status 1); fail when state is unknown (2+).
@@ -44,12 +50,9 @@ cd "$GITHUB_WORKSPACE/.preview-pages"
 git config core.hooksPath /dev/null
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-# Stay well under the 1 GiB Pages limit; the whole host counts, not one preview.
-BUDGET_BYTES=${PREVIEW_BUDGET_BYTES:-$((800 * 1024 * 1024))}
 evicted=()
-guard_tree=
 # A finished publication can need a second pass to reconcile a concurrent close.
-for reconcile in initial after-close; do
+for reconcile in initial recheck; do
   for attempt in 1 2 3 4 5; do
     git fetch --quiet origin refs/heads/gh-pages
     git reset --quiet --hard FETCH_HEAD
@@ -57,13 +60,17 @@ for reconcile in initial after-close; do
     require_current
     # Refuse any non-directory parent (including a symlink) in the deployment tree.
     if [[ -L pr-preview || ( -e pr-preview && ! -d pr-preview ) ]]; then exit 1; fi
-    # A reconcile pass removes only the subtree this writer published, never a replacement.
-    if [[ "$MODE" != reconcile || "$(git rev-parse -q --verify "HEAD:$path" || true)" == "$guard_tree" ]]; then
-      rm -rf -- "$path"
+    if [[ "$MODE" == rollback ]]; then
+      # A later or manual write may have replaced the subtree. Delete only the
+      # exact version this run installed (its tree includes our run marker).
+      actual_tree=$(git rev-parse --verify "HEAD:$path" 2>/dev/null || true)
+      if [[ "$actual_tree" != "$installed_tree" ]]; then exit 0; fi
     fi
+    rm -rf -- "$path"
     if [[ "$MODE" == publish ]]; then
       mkdir -p -- "$path"
       cp -R -- "$RUNNER_TEMP/preview-static/." "$path/"
+      printf '%s:%s:%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PREVIEW_SHA" > "$path/.kanvas-preview-build"
       # Retain the six newest preview directories, protecting the one being published.
       mapfile -t previews < <(
         for old in pr-preview/pr-*; do
@@ -74,13 +81,10 @@ for reconcile in initial after-close; do
       )
       removed=()
       for old in "${previews[@]:5}"; do rm -rf -- "$old"; removed+=("${old#pr-preview/pr-}"); done
+      # The entire published branch must stay comfortably below Pages' 1 GB limit.
+      python3 "$script_dir/check-preview-budget.py" . 800000000
     else
       removed=()
-    fi
-    used=$(du -sb --exclude=.git . | cut -f1)
-    if (( used > BUDGET_BYTES )); then
-      printf 'Pages site would use %s bytes, over the %s byte budget.\n' "$used" "$BUDGET_BYTES" >&2
-      exit 1
     fi
     # The branch's root Pages configuration and all non-preview paths are untouched.
     if [[ -e pr-preview ]] || git ls-files --error-unmatch pr-preview >/dev/null 2>&1; then
@@ -95,29 +99,14 @@ for reconcile in initial after-close; do
       fi
     fi
     evicted+=("${removed[@]}")
-    if [[ "$MODE" == publish ]]; then guard_tree=$(git rev-parse -q --verify "HEAD:$path" || true); fi
     read_current
-    if [[ "$reconcile" == initial ]]; then
-      if [[ "$MODE" == publish && "$state" == closed ]]; then
-        # A close can win after the last pre-push read, including on the first
-        # publish. Reconcile from the fresh branch while the publisher lock is held.
-        MODE=remove
-        continue 2
-      elif [[ "$MODE" == publish && ( "$state" != open || "$base" != master || "$head_repo" != "$HEAD_REPO_ID" || "$head_sha" != "$PREVIEW_SHA" ) ]]; then
-        # Base or head changed after the write: withdraw only what was published.
-        MODE=reconcile
-        continue 2
-      elif [[ "$MODE" == remove && "$state" != closed ]]; then
-        exit 0
-      fi
+    if [[ "$MODE" == publish && "$reconcile" == initial ]] && ! publication_current; then
+      # Close, retargeting, or a new head can win after the last pre-push read.
+      installed_tree=$(git rev-parse --verify "HEAD:$path")
+      MODE=rollback
+      continue 2
     fi
-    if [[ "$MODE" == reconcile ]]; then exit 0; fi
-    if [[ "$MODE" == publish && ( "$state" != open || "$base" != master || "$head_repo" != "$HEAD_REPO_ID" || "$head_sha" != "$PREVIEW_SHA" ) ]]; then
-      exit 0
-    fi
-    if [[ "$MODE" == remove && "$state" != closed ]]; then
-      exit 0
-    fi
+    if [[ "$MODE" == remove && "$state" != closed ]]; then exit 0; fi
     { printf 'complete=true\n'; printf 'removed=%s\n' "${evicted[*]}"; printf 'result_mode=%s\n' "$MODE"; } >> "$GITHUB_OUTPUT"
     exit 0
   done

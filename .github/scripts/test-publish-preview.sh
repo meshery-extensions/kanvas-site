@@ -96,3 +96,66 @@ grep -qx 'result_mode=remove' "$GITHUB_OUTPUT"
 after=$(preview_ref)
 PR_NUMBER=$first MODE=remove bash "$src/publish-preview.sh"
 [[ $(preview_ref) == "$after" ]]
+
+# Post-write reconciliation. Each case publishes PR 31 while the destination
+# changes the PR's state after the push, then checks what remains at the tip.
+rm -f "$hook" "$hook".*
+clear_hooks() { rm -f "$root/pages.git/hooks/pre-receive" "$root/pages.git/hooks/post-receive"; }
+sync_tip() { git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD; }
+race_case() { # <new state line> : change state on first push
+  clear_hooks; rm -f "$FAKE_PR_STATE.raced"
+  printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+  cat > "$root/pages.git/hooks/pre-receive" <<HOOK
+#!/bin/sh
+if [ ! -e "$FAKE_PR_STATE.raced" ]; then touch "$FAKE_PR_STATE.raced"; printf '%b\n' '$1' > "$FAKE_PR_STATE"; fi
+HOOK
+  chmod +x "$root/pages.git/hooks/pre-receive"
+  rm -f "$GITHUB_OUTPUT"
+  PR_NUMBER=31 bash "$src/publish-preview.sh"
+  sync_tip
+}
+# Changed head and retargeted base both withdraw this writer's own preview.
+race_case "open\tmaster\t42\tcccccccccccccccccccccccccccccccccccccccc"
+[[ ! -e pr-preview/pr-31 && $(<index.html) == 'Host configuration' && ! -e "$GITHUB_OUTPUT" ]]
+race_case "open\tdevelop\t42\t$PREVIEW_SHA"
+[[ ! -e pr-preview/pr-31 && $(<index.html) == 'Host configuration' && ! -e "$GITHUB_OUTPUT" ]]
+# A close of a retargeted PR is still cleaned up (identity, not the old base).
+mkdir -p pr-preview/pr-32 && printf x > pr-preview/pr-32/index.html
+git add . && git commit --signoff -qm 'pr 32' && git push -q origin HEAD:gh-pages
+printf 'closed\tdevelop\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+clear_hooks
+PR_NUMBER=32 MODE=remove bash "$src/publish-preview.sh"
+sync_tip
+[[ ! -e pr-preview/pr-32 && $(<index.html) == 'Host configuration' ]]
+# Another writer's replacement at the same path must be left intact.
+clear_hooks; rm -f "$FAKE_PR_STATE.raced"
+printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+cat > "$root/pages.git/hooks/pre-receive" <<HOOK
+#!/bin/sh
+if [ ! -e "$FAKE_PR_STATE.raced" ]; then touch "$FAKE_PR_STATE.raced"; printf 'open\tmaster\t42\tdddddddddddddddddddddddddddddddddddddddd\n' > "$FAKE_PR_STATE"; fi
+HOOK
+cat > "$root/pages.git/hooks/post-receive" <<'HOOK'
+#!/bin/sh
+[ -e "$GIT_DIR/replaced" ] && exit 0
+touch "$GIT_DIR/replaced"
+export GIT_INDEX_FILE="$GIT_DIR/tmp-index"
+unset GIT_QUARANTINE_PATH
+git read-tree refs/heads/gh-pages
+blob=$(printf 'Replacement' | git hash-object -w --stdin)
+git update-index --add --cacheinfo 100644,"$blob",pr-preview/pr-33/index.html
+tree=$(git write-tree)
+commit=$(git commit-tree "$tree" -p refs/heads/gh-pages -m replacement)
+git update-ref refs/heads/gh-pages "$commit"
+rm -f "$GIT_INDEX_FILE"
+HOOK
+chmod +x "$root/pages.git/hooks/"*-receive
+PR_NUMBER=33 bash "$src/publish-preview.sh"
+sync_tip
+[[ $(<pr-preview/pr-33/index.html) == 'Replacement' ]]
+clear_hooks
+
+# Aggregate budget: an oversized host fails before anything is pushed.
+before=$(preview_ref)
+printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+if PR_NUMBER=34 PREVIEW_BUDGET_BYTES=10 bash "$src/publish-preview.sh" 2>/dev/null; then exit 1; fi
+[[ $(preview_ref) == "$before" ]]

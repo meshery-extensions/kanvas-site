@@ -1,5 +1,7 @@
 "use strict";
 
+var siteRoot = new URL("../", document.currentScript.src).href;
+
 function init() {
   var lab = document.querySelector(".error404-lab");
   if (!lab) return;
@@ -419,7 +421,7 @@ function init() {
     paint();
 
     setTimeout(function () {
-      window.location.href = "/";
+      window.location.href = siteRoot;
     }, 1800);
   }
 

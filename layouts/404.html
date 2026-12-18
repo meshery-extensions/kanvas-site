@@ -126,11 +126,11 @@
     </section>
 
     <div class="error404-actions">
-      <a href="/" class="error404-cta">Return to Kanvas</a>
+      <a href="{{ site.Home.RelPermalink }}" class="error404-cta">Return to Kanvas</a>
       <a href="https://github.com/meshery-extensions/kanvas-site/issues/new" class="error404-issue" target="_blank" rel="noreferrer">Report broken route</a>
     </div>
 
   </div>
 </section>
-<script src="/scripts/404.js" defer></script>
+<script src="{{ "scripts/404.js" | relURL }}" defer></script>
 {{ end }}

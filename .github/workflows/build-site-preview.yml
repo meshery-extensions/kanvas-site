@@ -69,13 +69,16 @@ jobs:
           HUGO_ENVIRONMENT: production
           HUGO_ENV: production
           HUGO_PREVIEW: "true"
+          HUGO_RELATIVEURLS: "false"
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           hugo \
             --gc \
             --minify \
             --buildDrafts \
             --buildFuture \
-            --baseURL "/"
+            --baseURL "/pr-preview/pr-${PR_NUMBER}/"
 
           # Block all crawlers from indexing PR previews
           cat > public/robots.txt <<'EOF'
@@ -83,19 +86,15 @@ jobs:
           Disallow: /
           EOF
 
-      - name: Save PR Metadata
-        run: |
-          mkdir -p pr
-          echo "${{ github.event.action }}" > pr/action
-          echo "${{ github.event.number }}" > pr/number
-          echo "${{ github.event.pull_request.head.sha }}" > pr/sha
+      - name: Check preview links stay inside the preview
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 -I .github/scripts/check-preview-links.py public "/pr-preview/pr-${PR_NUMBER}/"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: site-preview-build
-          path: |
-            public/
-            pr/
+          name: kanvas-preview-v2-${{ github.run_attempt }}
+          path: public/
           if-no-files-found: error
           retention-days: 7

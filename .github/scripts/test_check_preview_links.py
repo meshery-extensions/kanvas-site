@@ -32,6 +32,19 @@ class PreviewLinkTests(unittest.TestCase):
         found = self.problems(html, "a{src:url('/fonts/a.otf')}")
         self.assertEqual(len(found), 6, found)
 
+    def test_rejects_unquoted_attributes_as_written_by_the_html_minifier(self):
+        html = ('<a href=/ class=x><script src=/scripts/main.js></script><img src=/customers/a.svg>'
+                '<a href=../ok><script src=/pr-preview/pr-7/scripts/main.js></script>')
+        found = self.problems(html)
+        self.assertEqual(len(found), 3, found)
+
+    def test_fails_when_the_build_is_missing_or_has_no_pages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(FileNotFoundError):
+                links.check(Path(directory) / 'missing', PREFIX)
+            with self.assertRaises(FileNotFoundError):
+                links.check(directory, PREFIX)
+
 
 if __name__ == '__main__':
     unittest.main()

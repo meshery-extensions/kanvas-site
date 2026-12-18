@@ -2,10 +2,8 @@ name: Site Preview Post-Build
 
 on:
   workflow_run:
-    workflows: [Build Site Preview]
+    workflows: [Build Site Preview, Kanvas Preview Close Signal]
     types: [completed]
-  pull_request_target:
-    types: [closed]
 
 permissions:
   contents: read
@@ -24,15 +22,15 @@ jobs:
       group: kanvas-isolated-preview-writer
       queue: max
     runs-on: ubuntu-24.04
-    if: github.event_name == 'pull_request_target' || (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success')
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
         with:
           egress-policy: audit
 
-      # Both trigger types run this workflow from the base repository. Never
-      # checkout the contributor's head in a job that can publish.
+      # workflow_run uses the default branch. Never checkout the contributor's
+      # head in a job that can publish.
       - name: Checkout trusted workflow helpers
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,18 +57,19 @@ jobs:
             core.setOutput('repository', dest.repo);
             core.setOutput('origin', dest.origin);
 
-            if (context.eventName === 'pull_request_target') {
-              const pr = context.payload.pull_request;
-              if (context.payload.action === 'closed' && pr.state === 'closed' &&
-                  pr.base.repo.id === repo.id && Number.isSafeInteger(pr.number) && pr.number > 0) {
-                core.setOutput('number', String(pr.number));
-                core.setOutput('mode', 'remove');
+            const closeSignal = '.github/workflows/preview-close-signal.yml';
+            const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: context.payload.workflow_run.id });
+            if (run.path === closeSignal) {
+              const { data: signal } = await github.rest.actions.getWorkflow({ ...context.repo, workflow_id: 'preview-close-signal.yml' });
+              if (signal.path === closeSignal && run.workflow_id === signal.id && run.repository?.id === repo.id &&
+                  run.event === 'pull_request' && run.status === 'completed' && run.conclusion === 'success' &&
+                  context.payload.workflow_run.run_attempt === run.run_attempt) {
+                core.setOutput('mode', 'sweep');
               }
               return;
             }
 
             const { data: workflow } = await github.rest.actions.getWorkflow({ ...context.repo, workflow_id: BUILD.split('/').pop() });
-            const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: context.payload.workflow_run.id });
             if (context.payload.workflow_run.run_attempt !== run.run_attempt || !eligibleRun(run, workflow, repo)) {
               core.notice('Preview skipped: the completed run is not the expected build.');
               return;
@@ -140,7 +139,12 @@ jobs:
           PR_NUMBER: ${{ steps.plan.outputs.number }}
           HEAD_REPO_ID: ${{ steps.plan.outputs.head_repository_id }}
           PREVIEW_SHA: ${{ steps.plan.outputs.sha }}
-        run: bash .github/scripts/publish-preview.sh
+        run: |
+          if [[ "$MODE" == sweep ]]; then
+            bash .github/scripts/sweep-closed-previews.sh
+          else
+            bash .github/scripts/publish-preview.sh
+          fi
 
       - name: Update the existing preview links
         if: steps.update.outputs.complete == 'true'
@@ -152,6 +156,7 @@ jobs:
           PREVIEW_ORIGIN: ${{ steps.plan.outputs.origin }}
           PREVIEW_REPOSITORY: ${{ steps.plan.outputs.repository }}
           REMOVED_PRS: ${{ steps.update.outputs.removed }}
+          CLOSED_PRS: ${{ steps.update.outputs.closed_prs }}
         with:
           script: |
             const marker = '<!-- Sticky Pull Request Commentpr-preview -->';
@@ -163,18 +168,26 @@ jobs:
               else await github.rest.issues.createComment({ ...context.repo, issue_number: number, body });
             }
             const number = Number(process.env.PR_NUMBER);
-            const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
-            if (process.env.MODE === 'publish' && pr.state === 'open' && pr.base.ref === 'master' && pr.head.sha === process.env.PREVIEW_SHA) {
-              await update(number, `Preview: ${process.env.PREVIEW_ORIGIN}/pr-preview/pr-${number}/\n\nCommit: \`${process.env.PREVIEW_SHA}\`. The Pages deployment may take a moment.`);
+            const readPR = async number => (await github.rest.pulls.get({ ...context.repo, pull_number: number })).data;
+            if (process.env.MODE === 'publish' && number > 0) {
+              const pr = await readPR(number);
+              if (pr.state === 'open' && pr.base.ref === 'master' && pr.head.sha === process.env.PREVIEW_SHA) {
+                await update(number, `Preview: ${process.env.PREVIEW_ORIGIN}/pr-preview/pr-${number}/\n\nCommit: \`${process.env.PREVIEW_SHA}\`. The Pages deployment may take a moment.`);
+              }
             }
             const { previewAbsent } = require('./.github/scripts/preview-plan.cjs');
-            const evicted = process.env.REMOVED_PRS.split(/\s+/).filter(value => /^[1-9][0-9]*$/.test(value));
-            if (evicted.length || process.env.MODE !== 'publish') {
+            const numbers = value => (value || '').split(/\s+/).filter(item => /^[1-9][0-9]*$/.test(item)).map(Number);
+            const evicted = numbers(process.env.REMOVED_PRS);
+            const cleaned = numbers(process.env.CLOSED_PRS);
+            if (process.env.MODE === 'rollback' && number > 0) cleaned.push(number);
+            if (evicted.length || cleaned.length) {
               const [owner, repo] = process.env.PREVIEW_REPOSITORY.split('/');
               const { data: branch } = await github.rest.repos.getBranch({ owner, repo, branch: 'gh-pages' });
-              if (process.env.MODE !== 'publish' && await previewAbsent(github.rest.repos.getContent, { owner, repo, ref: branch.commit.sha, number })) {
-                if (pr.state === 'closed') await update(number, 'This pull request is closed. Its preview has been removed.');
-                else if (process.env.MODE === 'rollback') await update(number, 'This preview was removed because the pull request changed during publication.');
+              for (const removed of cleaned) {
+                if (!await previewAbsent(github.rest.repos.getContent, { owner, repo, ref: branch.commit.sha, number: removed })) continue;
+                const pr = await readPR(removed);
+                if (pr.state === 'closed') await update(removed, 'This pull request is closed. Its preview has been removed.');
+                else if (process.env.MODE === 'rollback') await update(removed, 'This preview was removed because the pull request changed during publication.');
               }
               for (const old of evicted) {
                 if (!await previewAbsent(github.rest.repos.getContent, { owner, repo, ref: branch.commit.sha, number: Number(old) })) continue;

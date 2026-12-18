@@ -146,3 +146,23 @@ chmod +x "$post"
 PR_NUMBER=31 GITHUB_RUN_ATTEMPT=3 bash "$src/publish-preview.sh"
 git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
 [[ $(<pr-preview/pr-31/index.html) == 'Other version' && ! -e "$GITHUB_OUTPUT" ]]
+
+# A generic close signal is not trusted to name a PR. The sweep discovers
+# published previews, and removes only the one GitHub confirms is closed.
+rm -f "$post" "$GITHUB_OUTPUT"
+cat > "$root/bin/gh" <<'MOCK'
+#!/bin/sh
+case "$2" in
+  */pulls/31) printf 'closed\tother-base\t42\t%s\n' "$PREVIEW_SHA" ;;
+  *) printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" ;;
+esac
+MOCK
+bash "$src/sweep-closed-previews.sh"
+[[ ! -e pr-preview/pr-31 && -f pr-preview/pr-17/index.html ]]
+grep -Fxq 'result_mode=sweep' "$GITHUB_OUTPUT"
+grep -Fxq 'closed_prs=31' "$GITHUB_OUTPUT"
+rm -f "$GITHUB_OUTPUT"
+before=$(preview_ref)
+bash "$src/sweep-closed-previews.sh"
+[[ $(preview_ref) == "$before" ]]
+grep -Fxq 'closed_prs=' "$GITHUB_OUTPUT"

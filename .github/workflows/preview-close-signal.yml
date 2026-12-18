@@ -1,0 +1,13 @@
+name: Kanvas Preview Close Signal
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'A PR closed. The trusted publisher will reconcile closed previews.'

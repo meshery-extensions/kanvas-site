@@ -1,0 +1,13 @@
+name: Pull Request Labeler Signal
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'A pull request update is ready for labeling.'

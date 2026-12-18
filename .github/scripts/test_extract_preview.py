@@ -39,6 +39,36 @@ class PreviewArchiveTests(unittest.TestCase):
                 preview.extract(archive, output, digest)
             self.assertFalse(output.exists())
 
+    def rejected(self, entries):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / 'site.zip'
+            with zipfile.ZipFile(archive, 'w') as zipped:
+                zipped.writestr('index.html', 'home')
+                for name, data, attr in entries:
+                    info = zipfile.ZipInfo(name)
+                    if attr:
+                        info.external_attr = attr << 16
+                    zipped.writestr(info, data)
+            digest = 'sha256:' + hashlib.sha256(archive.read_bytes()).hexdigest()
+            output = Path(directory) / 'preview'
+            with self.assertRaisesRegex(ValueError, 'unsupported'):
+                preview.extract(archive, output, digest)
+
+    def test_rejects_unsafe_entries(self):
+        cases = {
+            'traversal': [('../escape.txt', 'x', None)],
+            'absolute': [('/etc/passwd', 'x', None)],
+            'symlink': [('link', 'index.html', 0o120777)],
+            'cname': [('CNAME', 'example.com', None)],
+            'dotfile': [('.well-known/x', 'x', None)],
+            'nested dotfile': [('assets/.env', 'x', None)],
+            'backslash': [('a\\b', 'x', None)],
+            'duplicate': [('a.txt', '1', None), ('a.txt', '2', None)],
+        }
+        for label, entries in cases.items():
+            with self.subTest(label):
+                self.rejected(entries)
+
 
 if __name__ == '__main__':
     unittest.main()

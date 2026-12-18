@@ -7,13 +7,24 @@ path="pr-preview/pr-$PR_NUMBER"
 
 still_current() {
   local current
-  current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq \
-    '[.state, .base.ref, (.head.repo.id // 0), .head.sha] | @tsv')
+  if ! current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq \
+    '[.state, .base.ref, (.head.repo.id // 0), .head.sha] | @tsv'); then
+    printf 'Unable to read pull request state.\n' >&2
+    return 2
+  fi
   if [[ "$MODE" == remove ]]; then
     [[ "$current" == "closed"$'\t'"master"$'\t'* ]]
   else
     [[ "$MODE" == publish && "$current" == "open"$'\t'"master"$'\t'"$HEAD_REPO_ID"$'\t'"$PREVIEW_SHA" ]]
   fi
+}
+
+# Exit quietly when superseded (status 1); fail the step when state is unknown (2+).
+require_current() {
+  local status=0
+  still_current || status=$?
+  if (( status == 1 )); then exit 0; fi
+  if (( status > 1 )); then exit "$status"; fi
 }
 
 cd "$GITHUB_WORKSPACE/.preview-pages"
@@ -24,7 +35,7 @@ for attempt in 1 2 3 4 5; do
   git fetch --quiet origin refs/heads/gh-pages
   git reset --quiet --hard FETCH_HEAD
   # Each retry is rebuilt against the current destination branch.
-  if ! still_current; then exit 0; fi
+  require_current
   # Refuse any non-directory parent (including a symlink) in the deployment tree.
   if [[ -L pr-preview || ( -e pr-preview && ! -d pr-preview ) ]]; then exit 1; fi
   rm -rf -- "$path"
@@ -50,7 +61,7 @@ for attempt in 1 2 3 4 5; do
   fi
   if ! git diff --cached --quiet; then
     git commit --quiet -m "Update preview for PR #$PR_NUMBER"
-    if ! still_current; then exit 0; fi
+    require_current
     if ! git push --quiet origin HEAD:refs/heads/gh-pages; then
       sleep "$attempt"
       continue

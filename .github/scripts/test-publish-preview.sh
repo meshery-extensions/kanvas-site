@@ -35,3 +35,37 @@ MODE=remove bash "$src/publish-preview.sh"
 printf 'closed\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
 MODE=remove bash "$src/publish-preview.sh"
 [[ ! -e pr-preview/pr-8 && -f pr-preview/pr-1/index.html && $(<index.html) == 'Host configuration' ]]
+
+# An API failure must fail the step rather than look like a superseded build.
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$root/bin/gh"
+rm -f "$GITHUB_OUTPUT"
+if bash "$src/publish-preview.sh" 2>/dev/null; then exit 1; fi
+[[ ! -e "$GITHUB_OUTPUT" ]]
+printf '%s\n' '#!/bin/sh' 'cat "$FAKE_PR_STATE"' > "$root/bin/gh"
+
+# Retention: the new preview plus the five newest others are kept; older ones are evicted.
+printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
+for n in 11 12 13 14 15 16 17; do
+  mkdir -p "pr-preview/pr-$n"
+  printf '%s\n' "preview $n" > "pr-preview/pr-$n/index.html"
+  git add .
+  GIT_COMMITTER_DATE="2030-01-0$((n - 10))T00:00:00Z" git commit -qm "preview $n"
+done
+git push -q origin HEAD:gh-pages
+PR_NUMBER=9 bash "$src/publish-preview.sh"
+git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
+kept=$(ls pr-preview | sort -V | tr '\n' ' ')
+[[ "$kept" == 'pr-9 pr-13 pr-14 pr-15 pr-16 pr-17 ' || "$kept" == 'pr-13 pr-14 pr-15 pr-16 pr-17 pr-9 ' ]]
+[[ $(tail -n1 "$GITHUB_OUTPUT") == 'removed=12 11 1' ]]
+
+# Push retry: a destination that rejects the first push is retried and succeeds.
+hook="$root/pages.git/hooks/pre-receive"
+printf '%s\n' '#!/bin/sh' "if [ ! -e \"$root/rejected\" ]; then touch \"$root/rejected\"; echo busy >&2; exit 1; fi" > "$hook"
+chmod +x "$hook"
+git -C "$root/pages.git" config core.hooksPath "$root/pages.git/hooks"
+printf '%s\n' 'Retried' > "$RUNNER_TEMP/preview-static/index.html"
+PR_NUMBER=10 bash "$src/publish-preview.sh"
+[[ -e "$root/rejected" ]]
+git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
+[[ $(<pr-preview/pr-10/index.html) == 'Retried' ]]

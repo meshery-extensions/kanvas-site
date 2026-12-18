@@ -1,0 +1,12 @@
+# Pull request preview publication
+
+Preview builds run with read-only repository access. Only the separate publisher may write, and it never checks out a pull request or runs anything in its artifact. The publisher checks GitHub's build and artifact records and skips builds that no longer match an open pull request on `master`. On close it removes the preview directory. It keeps up to six previews and updates the existing preview comment with the isolated link or removal notice.
+
+## Configure the isolated host
+
+1. Set up a dedicated public GitHub Pages repository. Use branch deployment from `/` on `gh-pages`, with a committed `.nojekyll` and a root `robots.txt` that disallows indexing. Use a distinct HTTPS hostname on a different registrable domain from Kanvas production. Do not use a subdomain of `kanvas.new`, an origin with unrelated sites on it, or a project URL with a path. If using a custom domain, verify the DNS and enforce HTTPS before enabling publication.
+2. Set repository variables `PREVIEW_PAGES_REPOSITORY` (owner/name) and `PREVIEW_PAGES_ORIGIN` (HTTPS origin, no trailing slash). The production repository is rejected as a destination. Set `PREVIEW_PAGES_WRITE_TOKEN` to an expiring fine-grained credential with Contents write on the preview repository only. Use a credential that triggers branch Pages deployment; the source repository's `GITHUB_TOKEN` is not used for that push.
+3. Leave the publisher disabled until this configuration is verified. Then enable **Site Preview Post-Build** and verify that a harmless test pull request creates a link on the dedicated origin and that closing it removes the files and updates the comment. Check the preview root, an internal link, and an asset in the rendered site. Do not use a production profile or session for this check.
+4. Remove the legacy `pr-preview` directory from the **production** `gh-pages` branch as a separate reviewed maintenance change. The production site uses a keep-files deployment, so a normal production build does not remove the old directories. Verify an old production preview URL no longer serves the old preview. Do not copy the old preview directories into the dedicated repository; rebuild active pull requests instead.
+
+If either destination variable is missing, publication and cleanup are paused. A mismatched Pages configuration fails closed. The read-only preview build and production Hugo deployment do not depend on those variables.

@@ -22,6 +22,8 @@ This repository contains the website for the Meshery extension Kanvas - https://
 make site
 ```
 
+[How pull request previews are published](.github/preview-publication.md)
+
 ## Contributor Guides and Handbook
 
 - 📚 [Instructions for contributing to documentation](https://docs.meshery.io/project/contributing/contributing-docs)

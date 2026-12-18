@@ -81,8 +81,13 @@ for reconcile in initial recheck; do
       )
       removed=()
       for old in "${previews[@]:5}"; do rm -rf -- "$old"; removed+=("${old#pr-preview/pr-}"); done
-      # The entire published branch must stay comfortably below Pages' 1 GB limit.
-      python3 "$script_dir/check-preview-budget.py" . 800000000
+      # Evict additional oldest previews only if needed to stay below the Pages size limit.
+      budget_evictions=$(python3 "$script_dir/check-preview-budget.py" . 800000000 "$path" "${previews[@]:0:5}")
+      while IFS= read -r old; do
+        [[ -n "$old" ]] || continue
+        rm -rf -- "$old"
+        removed+=("${old#pr-preview/pr-}")
+      done <<< "$budget_evictions"
     else
       removed=()
     fi

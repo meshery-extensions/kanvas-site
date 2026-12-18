@@ -1,4 +1,5 @@
-"""Resolve built preview references as a browser would and fail on any that leave the preview or miss."""
+"""Check local paths recognized in the built HTML and CSS."""
+import posixpath
 import re
 import sys
 from html.parser import HTMLParser
@@ -6,6 +7,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urljoin, urlsplit
 
 CSS_URL = re.compile(r'url\(\s*["\']?([^"\')\s]+)["\']?\s*\)', re.IGNORECASE)
+CSS_IMPORT = re.compile(r"""@import\s+["']([^"']+)["']""", re.IGNORECASE)
 URL_ATTRS = {"src", "href", "poster", "action", "content"}
 
 
@@ -35,7 +37,7 @@ def is_local(ref):
 
 
 def target_file(root, prefix, url_path):
-    relative = unquote(url_path[len(prefix):])
+    relative = url_path[len(prefix):]
     candidate = Path(root, *PurePosixPath(relative).parts)
     return candidate if candidate.is_file() else candidate / "index.html"
 
@@ -60,11 +62,11 @@ def check(root, prefix):
             parser.close()
             refs = parser.refs
         else:
-            refs = [(ref, True) for ref in CSS_URL.findall(text)]
+            refs = [(ref, True) for ref in CSS_URL.findall(text) + CSS_IMPORT.findall(text)]
         for ref, must_exist in refs:
             if not is_local(ref):
                 continue
-            resolved = urlsplit(urljoin(base, ref)).path
+            resolved = posixpath.normpath(unquote(urlsplit(urljoin(base, ref)).path).replace("\\", "/"))
             if not (resolved + "/").startswith(prefix):
                 problems.append(f"{relative}: {ref} resolves to {resolved}, outside {prefix}")
             elif must_exist and not target_file(root, prefix, resolved).is_file():

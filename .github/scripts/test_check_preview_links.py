@@ -53,5 +53,23 @@ class PreviewLinkTests(unittest.TestCase):
                 links.check(directory, PREFIX)
 
 
+    def test_follows_quoted_css_imports_inside_the_preview(self):
+        valid = self.site('', '', '@import "shared.css";')
+        valid['scss/shared.css'] = 'a{}'
+        self.assertEqual(self.problems(valid), [])
+        invalid = self.site('', '', '@import "/shared.css";')
+        self.assertIn('outside', self.problems(invalid)[0])
+
+    def test_normalizes_encoded_path_segments_before_the_prefix_check(self):
+        files = self.site('<script src=/pr-preview/pr-7/%2e%2e/outside.js></script>', '')
+        found = self.problems(files)
+        self.assertEqual(len(found), 1)
+        self.assertIn('outside', found[0])
+
+    def test_ordinary_navigation_presence_is_not_a_claim(self):
+        files = self.site('<a href=/pr-preview/pr-7/not-yet-built/>Future page</a>', '')
+        self.assertEqual(self.problems(files), [])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -50,4 +50,14 @@ function matchingArtifact(list, run, repository) {
   return artifact;
 }
 
-module.exports = { BUILD, ARTIFACT, destination, eligibleRun, matchingPR, matchingArtifact };
+async function previewAbsent(getContent, { owner, repo, ref, number }) {
+  try {
+    await getContent({ owner, repo, ref, path: `pr-preview/pr-${number}` });
+    return false;
+  } catch (error) {
+    if (error.status === 404) return true;
+    throw error;
+  }
+}
+
+module.exports = { previewAbsent, BUILD, ARTIFACT, destination, eligibleRun, matchingPR, matchingArtifact };

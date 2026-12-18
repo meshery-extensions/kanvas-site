@@ -57,7 +57,7 @@ PR_NUMBER=9 bash "$src/publish-preview.sh"
 git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
 kept=$(ls pr-preview | sort -V | tr '\n' ' ')
 [[ "$kept" == 'pr-9 pr-13 pr-14 pr-15 pr-16 pr-17 ' || "$kept" == 'pr-13 pr-14 pr-15 pr-16 pr-17 pr-9 ' ]]
-[[ $(tail -n1 "$GITHUB_OUTPUT") == 'removed=12 11 1' ]]
+grep -qx 'removed=12 11 1' "$GITHUB_OUTPUT"
 
 # Push retry: a destination that rejects the first push is retried and succeeds.
 hook="$root/pages.git/hooks/pre-receive"
@@ -69,3 +69,30 @@ PR_NUMBER=10 bash "$src/publish-preview.sh"
 [[ -e "$root/rejected" ]]
 git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
 [[ $(<pr-preview/pr-10/index.html) == 'Retried' ]]
+
+# A close-only run before the first publication is a clean no-op. If a new
+# open PR closes while its first preview is being pushed, the publisher itself
+# must remove it even if no later close job is available to do so.
+preview_ref() { git -C "$root/pages.git" rev-parse refs/heads/gh-pages; }
+first=29
+before=$(preview_ref)
+printf 'closed\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+PR_NUMBER=$first MODE=remove bash "$src/publish-preview.sh"
+[[ $(preview_ref) == "$before" && ! -e pr-preview/pr-$first ]]
+printf 'open\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+cat > "$hook" <<'HOOK'
+#!/bin/sh
+if [ ! -e "$FAKE_PR_STATE.closed-on-push" ]; then
+  touch "$FAKE_PR_STATE.closed-on-push"
+  printf 'closed\tmaster\t42\t%s\n' "$PREVIEW_SHA" > "$FAKE_PR_STATE"
+fi
+HOOK
+rm -f "$GITHUB_OUTPUT"
+PR_NUMBER=$first bash "$src/publish-preview.sh"
+[[ -e "$FAKE_PR_STATE.closed-on-push" && $(preview_ref) != "$before" ]]
+git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD
+[[ ! -e pr-preview/pr-$first ]]
+grep -qx 'result_mode=remove' "$GITHUB_OUTPUT"
+after=$(preview_ref)
+PR_NUMBER=$first MODE=remove bash "$src/publish-preview.sh"
+[[ $(preview_ref) == "$after" ]]

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { BUILD, ARTIFACT, destination, eligibleRun, matchingPR, matchingArtifact } = require('./preview-plan.cjs');
+const { BUILD, ARTIFACT, previewAbsent, destination, eligibleRun, matchingPR, matchingArtifact } = require('./preview-plan.cjs');
 
 const repository = { id: 10 };
 const workflow = { id: 101, path: BUILD };
@@ -54,4 +54,15 @@ test('requires separately hosted Pages with HTTPS and the expected deployment br
   assert.throws(() => destination(repo, `${origin}/subproject`, owner, pages));
   assert.throws(() => destination(repo, origin, owner, { ...pages, https_enforced: false }));
   assert.throws(() => destination(repo, origin, owner, { ...pages, source: { branch: 'master', path: '/' } }));
+});
+
+test('notifies about eviction only if that preview is still absent at the current branch tip', async () => {
+  const current = { owner: 'example', repo: 'previews', ref: head, number: 8 };
+  const checkPath = ({ ref, path }) => {
+    assert.equal(ref, head);
+    assert.equal(path, 'pr-preview/pr-8');
+  };
+  assert.equal(await previewAbsent(async (args) => { checkPath(args); return { data: [] }; }, current), false);
+  assert.equal(await previewAbsent(async (args) => { checkPath(args); throw Object.assign(new Error('absent'), { status: 404 }); }, current), true);
+  await assert.rejects(previewAbsent(async () => { throw Object.assign(new Error('temporary'), { status: 503 }); }, current), /temporary/);
 });

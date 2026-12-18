@@ -1,6 +1,6 @@
 # Pull request preview publication
 
-Preview builds run with read-only repository access. Only the separate publisher may write, and it never checks out a pull request or runs anything in its artifact. The publisher checks GitHub's build and artifact records and skips builds that no longer match an open pull request on `master`. On close it removes the preview directory. It keeps up to six previews and updates the existing preview comment with the isolated link or removal notice.
+Preview builds run with read-only repository access. Only the separate publisher may write, and it never checks out a pull request or runs anything in its artifact. The publisher checks GitHub's build and artifact records and skips builds that no longer match an open pull request on `master`. On close it removes the preview directory. It keeps up to six previews and updates the existing preview comment with the isolated link or removal notice. Publication, close cleanup, and comment changes share one writer. The publisher checks the PR again after a write and removes a preview if the PR closed while it was being published.
 
 ## Configure the isolated host
 

@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urljoin, urlsplit
 
-CSS_URL = re.compile(r'url\(\s*["\']?([^"\')\s]+)["\']?\s*\)', re.I)
+CSS_URL = re.compile(r'url\(\s*["\']?([^"\')\s]+)["\']?\s*\)', re.IGNORECASE)
 URL_ATTRS = {"src", "href", "poster", "action", "content"}
 
 

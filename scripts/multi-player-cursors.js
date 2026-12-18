@@ -6,12 +6,15 @@
 (function() {
   'use strict';
 
+  const SITE_ROOT = new URL('../', document.currentScript.src);
+  const cursorUrl = (file) => new URL('images/cursors/' + file, SITE_ROOT).href;
+
   const CURSORS = [
-    // { src: '/images/cursors/cursor-1.svg', name: 'Aditya', role: 'Platform Team' },
-    { src: '/images/cursors/cursor-2.svg', name: 'Jorge', role: '' },
-    // { src: '/images/cursors/cursor-3.svg', name: 'Sarah', role: 'Cloud Architect' },
-    { src: '/images/cursors/cursor-4.svg', name: 'Ryan', role: '' },
-    { src: '/images/cursors/cursor-5.svg', name: 'Lin', role: '' }
+    // { src: cursorUrl('cursor-1.svg'), name: 'Aditya', role: 'Platform Team' },
+    { src: cursorUrl('cursor-2.svg'), name: 'Jorge', role: '' },
+    // { src: cursorUrl('cursor-3.svg'), name: 'Sarah', role: 'Cloud Architect' },
+    { src: cursorUrl('cursor-4.svg'), name: 'Ryan', role: '' },
+    { src: cursorUrl('cursor-5.svg'), name: 'Lin', role: '' }
   ];
 
   const ACTIVITY_MESSAGES = [

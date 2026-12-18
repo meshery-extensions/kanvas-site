@@ -2,8 +2,8 @@
   <div class="footer-inner">
 
     <div class="footer-top">
-      <a href="/" class="footer-logo-link">
-        <img class="footer-logo" src="/brand/kanvas/horizontal/kanvas-horizontal-partial-color.svg" alt="Kanvas Logo" width="180" height="40" data-modal="false">
+      <a href="{{ "/" | relURL }}" class="footer-logo-link">
+        <img class="footer-logo" src="{{ "brand/kanvas/horizontal/kanvas-horizontal-partial-color.svg" | relURL }}" alt="Kanvas Logo" width="180" height="40" data-modal="false">
       </a>
       <div class="footer-social">
         <a href="https://github.com/meshery-extensions/kanvas-site" title="GitHub" aria-label="GitHub" target="_blank" rel="noreferrer" class="github-icon">{{ partial "social-icon.html" (dict "icon" "GitHub") }}</a>
@@ -78,6 +78,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js" integrity="sha512-NcZdtrT77bJr4STcmsGAESr06BYGE8woZdSdEgqnpyqac7sugNO+Tr4bGwGF3MsnEkGKhU2KL2xh6Ec+BqsaHA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/ScrollTrigger.min.js"></script>
-<script src="/scripts/hero-glass.js"></script>
-<script src="/scripts/multi-player-cursors.js?v={{ now.Unix }}"></script>
-<script src="/scripts/main.js" defer></script>
+<script src="{{ "scripts/hero-glass.js" | relURL }}"></script>
+<script src="{{ "scripts/multi-player-cursors.js" | relURL }}?v={{ now.Unix }}"></script>
+<script src="{{ "scripts/main.js" | relURL }}" defer></script>

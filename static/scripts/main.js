@@ -17,42 +17,6 @@ if (document.querySelector(".btn-primary")) {
     tl.from(".btn-primary", { x: 20, opacity: 0, duration: 0.6 }, "<");
 }
 
-// 2. Optimized Counter Animation
-const animateCounters = () => {
-    const counters = document.querySelectorAll('.counter');
-    const speed = 2000;
-    const formatCounterValue = (value) => value.toLocaleString('en-US');
-    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    counters.forEach(counter => {
-        const target = +counter.getAttribute('data-target');
-        const formattedTarget = formatCounterValue(target);
-        const suffix = target === 10 ? "M+" : "+";
-
-        if (isReduced) {
-            counter.innerText = formattedTarget + suffix;
-            return;
-        }
-
-        let startTime = null;
-        const updateCount = (timestamp) => {
-            if (!startTime) startTime = timestamp;
-            const progress = timestamp - startTime;
-            const percentage = Math.min(progress / speed, 1);
-            const currentValue = Math.floor(percentage * target);
-            
-            counter.innerText = formatCounterValue(currentValue) + suffix;
-
-            if (progress < speed) {
-                requestAnimationFrame(updateCount);
-            } else {
-                counter.innerText = formattedTarget + suffix;
-            }
-        };
-        requestAnimationFrame(updateCount);
-    });
-};
-
 // 3. Customers Marquee
 const initMarquee = () => {
     const marquee = document.getElementById('customersMarquee');
@@ -106,11 +70,11 @@ const initScrollPieces = () => {
     // Piece introduction schedule:
     // Which section introduces each piece, and starting position
     const introSchedule = [
-        { pieceIdx: 0, section: '.capabilities-section', startX: '-20vw', startY: '30vh', rotation: -30 },
+        { pieceIdx: 0, section: '.example-review', startX: '-20vw', startY: '30vh', rotation: -30 },
         { pieceIdx: 2, section: '.customers-section', startX: '80vw', startY: '60vh', rotation: 20 },
-        { pieceIdx: 5, section: '.hero-section', startX: '-15vw', startY: '40vh', rotation: -15 },
-        { pieceIdx: 1, section: '.demo-section', startX: '85vw', startY: '55vh', rotation: 25 },
-        { pieceIdx: 3, section: '.capabilities-section', startX: '18vw', startY: '45vh', rotation: -20 },
+        { pieceIdx: 5, section: '.customers-section', startX: '-15vw', startY: '40vh', rotation: -15 },
+        { pieceIdx: 1, section: '.example-review', startX: '85vw', startY: '55vh', rotation: 25 },
+        { pieceIdx: 3, section: '.example-review', startX: '18vw', startY: '45vh', rotation: -20 },
         { pieceIdx: 4, section: '.community-section', startX: '82vw', startY: '35vh', rotation: 30 },
     ];
 
@@ -161,9 +125,7 @@ const initScrollPieces = () => {
     const browserSection = document.querySelector('.browser');
     const sections = [
         '.customers-section',
-        '.hero-section',
-        '.demo-section',
-        '.capabilities-section',
+        '.example-review',
         '.community-section',
         '.browser',
     ];
@@ -285,11 +247,6 @@ const initScrollPieces = () => {
 
     // ── Step 2: Convergence — fully scrubbed, high performance ──
     if (reunitedFloat && browserSection) {
-        const sections = [
-            '.customers-section', '.hero-section', '.demo-section',
-            '.capabilities-section', '.community-section', '.browser'
-        ];
-
         const orbitTargets = [
             { x: 35, y: 30 }, { x: 65, y: 30 }, { x: 70, y: 52 },
             { x: 60, y: 70 }, { x: 30, y: 52 }, { x: 48, y: 22 }
@@ -457,96 +414,6 @@ const initScrollAnimations = () => {
         });
     }
 
-    // ── Hero Section ("Step aside, YAML") — Layered parallax ──
-    const heroSection = document.querySelector('.hero-section');
-    if (heroSection) {
-        gsap.from('.hero-badge', {
-            y: 40, opacity: 0,
-            scrollTrigger: { trigger: heroSection, start: 'top 90%', end: 'top 50%', scrub: true }
-        });
-        gsap.from('.hero-title', {
-            y: 80, opacity: 0,
-            scrollTrigger: { trigger: heroSection, start: 'top 88%', end: 'top 40%', scrub: true }
-        });
-        gsap.from('.hero-subtitle', {
-            y: 100, opacity: 0,
-            scrollTrigger: { trigger: heroSection, start: 'top 85%', end: 'top 35%', scrub: true }
-        });
-        gsap.from('.hero-actions', {
-            y: 60, opacity: 0,
-            scrollTrigger: { trigger: heroSection, start: 'top 80%', end: 'top 35%', scrub: true }
-        });
-
-        const statItems = heroSection.querySelectorAll('.stat-item');
-        if (statItems.length) {
-            scrubEach(statItems, { y: 50, opacity: 0 }, '.hero-stats', 90, 55, 3);
-        }
-
-        ScrollTrigger.create({
-            trigger: heroSection,
-            start: 'top 70%',
-            once: true,
-            onEnter: animateCounters,
-        });
-
-        // Recession — only after scrolling well past
-        gsap.to(heroSection, {
-            opacity: 0.4, y: -30,
-            scrollTrigger: { trigger: heroSection, start: 'bottom 10%', end: 'bottom top', scrub: true }
-        });
-    }
-
-    // ── Demo Section ──
-    const demoSection = document.querySelector('.demo-section');
-    if (demoSection) {
-        gsap.from('.demo-header', {
-            y: 50, opacity: 0,
-            scrollTrigger: { trigger: demoSection, start: 'top 88%', end: 'top 50%', scrub: true }
-        });
-
-        const demoContainer = document.querySelector('.demo-container');
-        if (demoContainer) {
-            gsap.from(demoContainer, {
-                scale: 0.88, opacity: 0, y: 60,
-                scrollTrigger: { trigger: demoContainer, start: 'top 90%', end: 'top 35%', scrub: true }
-            });
-        }
-
-        const personaCards = document.querySelectorAll('.persona-card');
-        if (personaCards.length) {
-            scrubEach(personaCards, { y: 60, opacity: 0, scale: 0.94 }, '.demo-personas', 90, 50, 5);
-        }
-
-        gsap.to(demoSection, {
-            opacity: 0.5, y: -20,
-            scrollTrigger: { trigger: demoSection, start: 'bottom 40%', end: 'bottom top', scrub: true }
-        });
-    }
-
-    // ── Capabilities Section ──
-    const capSection = document.querySelector('.capabilities-section');
-    if (capSection) {
-        const capHeaderEls = [
-            capSection.querySelector('.capabilities-badge'),
-            capSection.querySelector('.capabilities-title'),
-            capSection.querySelector('.capabilities-subtitle'),
-        ].filter(Boolean);
-        scrubEach(capHeaderEls, { y: 40, opacity: 0 }, capSection, 88, 50, 4);
-
-        const capCards = document.querySelectorAll('.cap-card');
-        if (capCards.length) {
-            scrubEach(capCards, { y: 70, opacity: 0 }, '.capabilities-grid', 90, 40, 3);
-        }
-
-        const ctaBox = document.querySelector('.cta-box');
-        if (ctaBox) {
-            gsap.from(ctaBox, {
-                y: 40, opacity: 0, scale: 0.96,
-                scrollTrigger: { trigger: ctaBox, start: 'top 90%', end: 'top 55%', scrub: true }
-            });
-        }
-    }
-
     // ── Community Section ──
     const communitySection = document.querySelector('.community-section');
     if (communitySection) {
@@ -576,7 +443,7 @@ const initScrollAnimations = () => {
 
     // ── Section Dividers ──
     const dividerSections = document.querySelectorAll(
-        '.customers-section, .hero-section, .demo-section, .capabilities-section, .community-section'
+        '.customers-section, .example-review, .community-section'
     );
 
     dividerSections.forEach((section) => {
@@ -591,23 +458,6 @@ const initScrollAnimations = () => {
             scrollTrigger: { trigger: divider, start: 'top 90%', end: 'top 70%', scrub: true }
         });
     });
-};
-
-const initVideoHandler = () => {
-    const wrapper = document.getElementById('video-wrapper');
-    const btn = document.getElementById('play-button-trigger');
-
-    if (btn && wrapper) {
-        btn.addEventListener('click', () => {
-            const videoId = btn.getAttribute('data-video-id');
-            wrapper.innerHTML = `
-        <iframe 
-          src="https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0" 
-          allow="autoplay; encrypted-media" 
-          allowfullscreen>
-        </iframe>`;
-        });
-    }
 };
 
 const initScrollToTop = () => {
@@ -633,12 +483,7 @@ const initScrollToTop = () => {
 
 document.addEventListener("DOMContentLoaded", () => {
     initScrollToTop();
-    initVideoHandler();
     initMarquee();
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        animateCounters();
-    }
 
     const header = document.querySelector(".site-header");
     if (header) {

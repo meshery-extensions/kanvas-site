@@ -1,0 +1,60 @@
+<section class="example-review" id="example" aria-labelledby="example-heading" tabindex="-1">
+  <header class="example-intro">
+    <p class="example-kicker">Kubernetes · Read-only walkthrough</p>
+    <h2 id="example-heading">Review an infrastructure change before it ships.</h2>
+    <p>A frontend runs on two Pods. This sample pull request adds a Service so other workloads can reach them without tracking individual Pod IPs.</p>
+  </header>
+
+  <div class="example-walkthrough">
+    <div class="example-pr">
+      <div class="example-pr-header">
+        <span class="example-badge">Sample PR</span>
+        <h3>Add a frontend Service</h3>
+      </div>
+      <fieldset class="example-compare">
+        <legend class="example-visually-hidden">Compare the two snapshot states</legend>
+        <input class="example-visually-hidden" type="radio" name="snapshot-state" id="snapshot-before" aria-describedby="snapshot-before-description" checked>
+        <input class="example-visually-hidden" type="radio" name="snapshot-state" id="snapshot-after" aria-describedby="snapshot-after-description">
+        <div class="example-switch">
+          <label for="snapshot-before">Before</label>
+          <label for="snapshot-after">After</label>
+        </div>
+        <figure class="example-state example-state--before">
+          <div class="example-surface">
+            {{ partial "section/example-topology.html" (dict "after" false) }}
+          </div>
+          <figcaption id="snapshot-before-description"><strong>Before:</strong> Two frontend Pods, no Service. There is no stable Service address.</figcaption>
+        </figure>
+        <figure class="example-state example-state--after">
+          <div class="example-surface">
+            {{ partial "section/example-topology.html" (dict "after" true) }}
+          </div>
+          <figcaption id="snapshot-after-description"><strong>After:</strong> The new ClusterIP Service gives those two Pods a stable in-cluster address.</figcaption>
+        </figure>
+      </fieldset>
+      <details class="example-manifest">
+        <summary>View the added YAML</summary>
+        <pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80</code></pre>
+      </details>
+    </div>
+    <ol class="example-steps" role="list">
+      <li><strong>Start with the design</strong><p>A Deployment runs two frontend Pods labeled <code>app: frontend</code>.</p></li>
+      <li><strong>Review the pull request</strong><p>Compare the two states. The new Service selects those same Pods on port 80.</p></li>
+      <li><strong>Check before merging</strong><p>Does the selector match? Does the target port match the frontend? The example does not connect to or deploy to a cluster.</p></li>
+    </ol>
+  </div>
+
+  <div class="example-next">
+    <p>This demo lets you compare two example states. A Kanvas Snapshot shows the current design in the pull request; it does not generate a diff.</p>
+    <a href="https://docs.layer5.io/kanvas/guides/snapshots/kanvas-snapshot/" target="_blank" rel="noreferrer">Set up Kanvas Snapshots <span aria-hidden="true">↗</span></a>
+  </div>
+</section>

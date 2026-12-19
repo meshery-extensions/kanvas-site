@@ -1,0 +1,19 @@
+<svg class="example-topology" viewBox="0 0 372 212" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  {{ if .after }}
+  <path class="example-edge" d="M186 65V107m-5-5 5 5 5-5"/>
+  <rect class="example-service" x="113" y="17" width="146" height="48" rx="11"/>
+  <text class="example-node-title" x="186" y="38" text-anchor="middle">frontend Service</text>
+  <text class="example-node-meta" x="186" y="55" text-anchor="middle">ClusterIP · port 80</text>
+  {{ else }}
+  <text class="example-node-meta" x="186" y="49" text-anchor="middle">No Service selects these Pods</text>
+  {{ end }}
+  <rect class="example-group" x="19" y="83" width="334" height="110" rx="11"/>
+  <text class="example-node-meta" x="35" y="103">frontend Deployment</text>
+  {{ if .after }}
+  <path class="example-edge" d="M186 108v9H106v18m80-18h80v18"/>
+  {{ end }}
+  <rect class="example-node" x="34" y="135" width="144" height="41" rx="8"/>
+  <rect class="example-node" x="194" y="135" width="144" height="41" rx="8"/>
+  <text class="example-node-title" x="106" y="161" text-anchor="middle">Frontend Pod</text>
+  <text class="example-node-title" x="266" y="161" text-anchor="middle">Frontend Pod</text>
+</svg>

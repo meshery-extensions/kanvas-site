@@ -27,15 +27,12 @@ Hugo dev server runs at `http://localhost:1313` by default.
 - `hugo.toml` — Hugo config (baseURL: https://www.kanvas.new)
 
 ### Homepage Sections (in order)
-1. **hero-glass** — 3D tilting glass card with canvas preview + multi-player cursors
+1. **hero-glass** — Glass card with a read-only example topology preview linking to the walkthrough
 2. **customers** — Infinite GSAP marquee of company logos
-3. **hero** — Large "Step aside, YAML" heading with counters
-4. **demo** — YouTube embed + feature card + persona cards
-5. **transform-workflows** — GitOps pipeline, collaboration workspace, and timeline DVR cards
-6. **capabilities** — 6-card feature grid
-7. **community** — 5-card community links grid
-8. **feedback** — 4-card user testimonials grid
-9. **browser** — Mock macOS browser with rotating 3D logo
+3. **example-review** — Read-only Before/After sample pull request walkthrough (CSS-only toggle)
+4. **community** — 5-card community links grid
+5. **feedback** — 4-card user testimonials grid
+6. **browser** — Mock macOS browser with rotating 3D logo
 
 ### Styling
 - Pure SCSS (no Tailwind) — `_variables_project.scss` defines color palette, fonts, spacing

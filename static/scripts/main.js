@@ -458,6 +458,21 @@ const initScrollAnimations = () => {
             scrollTrigger: { trigger: divider, start: 'top 90%', end: 'top 70%', scrub: true }
         });
     });
+
+    // The YAML disclosure moves downstream triggers without resizing the viewport.
+    document.querySelector('.example-review details.example-manifest')?.addEventListener('toggle', () => {
+        requestAnimationFrame(() => {
+            // ScrollTrigger briefly resets scroll while measuring. Make that reset immediate.
+            const root = document.documentElement;
+            const scrollBehavior = root.style.scrollBehavior;
+            root.style.scrollBehavior = 'auto';
+            try {
+                ScrollTrigger.refresh();
+            } finally {
+                root.style.scrollBehavior = scrollBehavior;
+            }
+        });
+    });
 };
 
 const initScrollToTop = () => {

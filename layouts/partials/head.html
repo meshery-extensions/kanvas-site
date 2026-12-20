@@ -1,34 +1,40 @@
 <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="apple-touch-icon" sizes="180x180" href="{{ "favicons/apple-touch-icon.png" | relURL }}">
-  <link rel="icon" type="image/png" sizes="32x32" href="{{ "favicons/favicon-32x32.png" | relURL }}">
-  <link rel="icon" type="image/png" sizes="16x16" href="{{ "favicons/favicon-16x16.png" | relURL }}">
-  <link rel="manifest" href="{{ "favicons/site.webmanifest" | relURL }}">
-  <link rel="shortcut icon" href="{{ "favicons/favicon.ico" | relURL }}">
-  <meta name="msapplication-TileColor" content="#da532c">
-  <meta name="msapplication-config" content="{{ "favicons/browserconfig.xml" | relURL }}">
-  <meta name="theme-color" content="#ffffff">
-  <title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} | {{ .Site.Title }}{{ end }}</title>
-  
-  <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}">
-  <meta property="og:site_name" content="{{ .Site.Title }}" />
-  <meta property="og:title" content="{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} | {{ .Site.Title }}{{ end }}" />
-  <meta property="og:description" content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="{{ .Permalink }}" />
-  <meta property="og:image" content="{{ printf "%s/brand/kanvas/social/kanvas-social-preview.png" (site.Params.canonicalBaseURL | strings.TrimRight "/") }}" />
-  <meta property="og:image:alt" content="Kanvas - collaborative cloud native design" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ " favicons/apple-touch-icon.png" | relURL }}">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ " favicons/favicon-32x32.png" | relURL }}">
+<link rel="icon" type="image/png" sizes="16x16" href="{{ " favicons/favicon-16x16.png" | relURL }}">
+<link rel="manifest" href="{{ " favicons/site.webmanifest" | relURL }}">
+<link rel="shortcut icon" href="{{ " favicons/favicon.ico" | relURL }}">
+<meta name="msapplication-TileColor" content="#da532c">
+<meta name="msapplication-config" content="{{ " favicons/browserconfig.xml" | relURL }}">
+<meta name="theme-color" content="#ffffff">
+<title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} | {{ .Site.Title }}{{ end }}</title>
 
-  <meta name="twitter:site" content="@kanvas_new">
-  <meta name="twitter:title" content="{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} | {{ .Site.Title }}{{ end }}">
-  <meta name="twitter:description" content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}">
-  <meta name="twitter:image" content="{{ printf "%s/brand/kanvas/social/kanvas-social-preview.png" (site.Params.canonicalBaseURL | strings.TrimRight "/") }}" />
-  <meta name="twitter:image:alt" content="Kanvas - collaborative cloud native design" />
-  {{- if .IsHome }}
-  <script type="application/ld+json">
+<meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}">
+<meta property="og:site_name" content="{{ .Site.Title }}" />
+<meta property="og:title"
+  content="{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} | {{ .Site.Title }}{{ end }}" />
+<meta property="og:description"
+  content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="{{ .Permalink }}" />
+<meta property="og:image" content="{{ printf " %s/brand/kanvas/social/kanvas-social-preview.png"
+  (site.Params.canonicalBaseURL | strings.TrimRight "/" ) }}" />
+<meta property="og:image:alt" content="Kanvas - collaborative cloud native design" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image">
+
+<meta name="twitter:site" content="@kanvas_new">
+<meta name="twitter:title"
+  content="{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} | {{ .Site.Title }}{{ end }}">
+<meta name="twitter:description"
+  content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}">
+<meta name="twitter:image" content="{{ printf " %s/brand/kanvas/social/kanvas-social-preview.png"
+  (site.Params.canonicalBaseURL | strings.TrimRight "/" ) }}" />
+<meta name="twitter:image:alt" content="Kanvas - collaborative cloud native design" />
+{{- if .IsHome }}
+<script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebSite",
@@ -36,7 +42,7 @@
     "url": "{{ site.Params.canonicalBaseURL | strings.TrimRight "/" }}/"
   }
   </script>
-  <script type="application/ld+json">
+<script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -52,15 +58,17 @@
     "description": "A collaborative cloud infrastructure diagramming tool for engineering teams. Design, review, and deploy Kubernetes and multi-cloud infrastructure visually, in real time."
   }
   </script>
-  {{- end }}
-  {{- with site.Params.canonicalBaseURL }}
-  <link rel="canonical" href="{{ . | strings.TrimRight "/" }}{{ $.RelPermalink }}">
-  {{- end }}
-  {{- if eq (getenv "HUGO_PREVIEW") "true" }}
-  <meta name="robots" content="noindex, nofollow">
-  {{- end }}
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-  {{ partial "head-css.html" . }}
+{{- end }}
+{{- with site.Params.canonicalBaseURL }}
+<link rel="canonical" href="{{ . | strings.TrimRight " /" }}{{ $.RelPermalink }}">
+{{- end }}
+{{- if eq (getenv "HUGO_PREVIEW") "true" }}
+<meta name="robots" content="noindex, nofollow">
+{{- end }}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ "fontawesome/css/fontawesome.css" | relURL }}">
+<link rel="stylesheet" href="{{ "fontawesome/css/solid.css" | relURL }}">
+<link rel="stylesheet" href="{{ "fontawesome/css/brands.css" | relURL }}">
+{{ partial "head-css.html" . }}

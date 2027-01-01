@@ -18,10 +18,11 @@ browsers. */ -}}
   {{ if hugo.IsProduction -}}
     {{/* Inline the (small, minified) critical stylesheet so it is not a
          render-blocking request. Font URLs are relative to the CSS file
-         location (/scss/), so rewrite them to site-root paths now that the
-         CSS lives in the page. */}}
+         location (/scss/), so rewrite them with relURL now that the CSS
+         lives in the page; relURL preserves the base path, so PR previews
+         keep loading fonts from their own build. */}}
     {{ $minified := . | minify -}}
-    <style>{{ replace $minified.Content "../fonts/" "/fonts/" | safeCSS }}</style>
+    <style>{{ replace $minified.Content "../fonts/" ("fonts/" | relURL) | safeCSS }}</style>
   {{ else -}}
     <link href="{{ .RelPermalink }}" rel="stylesheet">
   {{ end -}}

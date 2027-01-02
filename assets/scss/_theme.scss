@@ -1,0 +1,355 @@
+// Light/dark theme toggle (issue #174).
+//
+// Dark is the site's designed default and stays byte-for-byte the current
+// look: every rule below is either the toggle button itself or scoped under
+// [data-theme="light"]. The early inline script in head.html sets data-theme
+// from localStorage before first paint; static/scripts/theme-toggle.js flips
+// and persists it. Hero/example sections already read --text/--muted/
+// --accent-3/--glass/--border, so light mode mostly re-points those tokens
+// and re-skins the surfaces that hardcode dark colors. Dark product panels
+// (topology preview, example PR card, browser mockup) intentionally stay
+// dark in both themes, with their local text tokens pinned light.
+
+// Only once JS has set data-theme (and the toggle is visible) does the
+// header container need to span the pill so the toggle sits at the right
+// edge opposite the logo, in both themes. Without JS the dark header is
+// exactly as before.
+html[data-theme] .site-header .container {
+  width: 100%;
+}
+
+// Hidden until the inline head script proves JS is available by setting
+// data-theme, so no-JS visitors never see an inert button.
+.theme-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba($white, 0.16);
+  background: rgba($white, 0.06);
+  color: $white;
+  cursor: pointer;
+  transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+
+  &:hover {
+    border-color: rgba($primary, 0.55);
+    color: $secondary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $secondary;
+    outline-offset: 3px;
+  }
+
+  .theme-toggle-icon--moon {
+    display: none;
+  }
+}
+
+html[data-theme] .theme-toggle {
+  display: inline-flex;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --text: #0f222b;
+  --muted: rgba(15, 34, 43, 0.76);
+  --accent-3: #00705f;
+  --glass: rgba(255, 255, 255, 0.75);
+  --glass-soft: rgba(255, 255, 255, 0.55);
+  --border: rgba(15, 34, 43, 0.16);
+
+  body {
+    background: radial-gradient(1200px circle at 50vw 20vh, rgba($primary, 0.1), transparent 60%),
+      radial-gradient(900px circle at 85% 15%, rgba($secondary, 0.14), transparent 60%),
+      radial-gradient(800px circle at 15% 80%, rgba($primary, 0.08), transparent 55%),
+      linear-gradient(180deg, #f7fbfb 0%, #eef6f4 55%, #e8f2ef 100%);
+    color: var(--text);
+  }
+
+  body::before {
+    background-image: radial-gradient(rgba(15, 34, 43, 0.09) 1px, transparent 1px);
+  }
+
+  // Header pill + toggle
+  .site-header {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(15, 34, 43, 0.08);
+
+    &.scrolled {
+      border-color: rgba(15, 34, 43, 0.12);
+      box-shadow: 0 8px 32px rgba(15, 34, 43, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .main-nav ul a,
+    .btn-secondary {
+      color: var(--text);
+    }
+  }
+
+  .theme-toggle {
+    border-color: rgba(15, 34, 43, 0.18);
+    background: rgba(15, 34, 43, 0.05);
+    color: var(--text);
+
+    &:hover {
+      border-color: rgba($primary, 0.6);
+      color: #00705f;
+    }
+
+    .theme-toggle-icon--sun {
+      display: none;
+    }
+
+    .theme-toggle-icon--moon {
+      display: block;
+    }
+  }
+
+  // Hero glass surfaces
+  .glass {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.42));
+    border-color: rgba(15, 34, 43, 0.1);
+    box-shadow: 0 28px 70px rgba(15, 34, 43, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .pill {
+    background: rgba(255, 255, 255, 0.65);
+    border-color: rgba(15, 34, 43, 0.14);
+  }
+
+  .button.ghost {
+    background: rgba(255, 255, 255, 0.55);
+    border-color: rgba(15, 34, 43, 0.22);
+  }
+
+  .button.ghost.subtle {
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  .canvas-grid {
+    background-image: linear-gradient(rgba(15, 34, 43, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(15, 34, 43, 0.07) 1px, transparent 1px);
+  }
+
+  // Dark product panels keep light text tokens locally.
+  .glass--dark,
+  .example-pr,
+  .example-steps li {
+    --text: #f5f7ff;
+    --muted: rgba(222, 232, 248, 0.78);
+    --accent-3: #9effec;
+    --border: rgba(255, 255, 255, 0.18);
+    color: var(--text);
+  }
+
+  // Customers
+  .customers-section {
+    .customers-title {
+      color: #43545d;
+    }
+
+    .customers-logos img {
+      filter: none;
+      opacity: 0.75;
+    }
+  }
+
+  // Community + feedback cards
+  .community-section {
+    .community-badge,
+    .capabilities-subtitle {
+      color: #43545d;
+    }
+
+    .community-title {
+      color: var(--text);
+    }
+
+    .community-card {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.55));
+      border-color: rgba(15, 34, 43, 0.1);
+      box-shadow: 0 4px 16px rgba(15, 34, 43, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+      h3 {
+        color: var(--text);
+      }
+
+      p {
+        color: #43545d;
+      }
+
+      &:hover {
+        background: linear-gradient(135deg, rgba($primary, 0.1), rgba(255, 255, 255, 0.65));
+        box-shadow: 0 12px 40px rgba(15, 34, 43, 0.16),
+          0 0 20px rgba($primary, 0.1),
+          inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      }
+    }
+
+    .ready-cta {
+      background: rgba(255, 255, 255, 0.6);
+      border-color: rgba($primary, 0.3);
+
+      h2 {
+        color: var(--text);
+      }
+
+      p {
+        color: #43545d;
+      }
+
+      .community-outline {
+        border-color: rgba(15, 34, 43, 0.35);
+        color: var(--text);
+
+        &:hover {
+          background: rgba(15, 34, 43, 0.05);
+        }
+      }
+    }
+  }
+
+  .community-footer {
+    color: #43545d;
+  }
+
+  .feedback-section {
+    .feedback-badge {
+      color: #43545d;
+    }
+
+    .feedback-title {
+      background: linear-gradient(135deg, #0f222b 0%, rgba(15, 34, 43, 0.85) 50%, #00705f 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+
+    .feedback-card {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.58));
+      border-color: rgba(15, 34, 43, 0.1);
+      box-shadow: 0 4px 16px rgba(15, 34, 43, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+      .feedback-meta h3 {
+        color: var(--text);
+      }
+
+      .feedback-meta .person-role {
+        color: #00705f;
+      }
+
+      .feedback-details {
+        color: #43545d;
+      }
+    }
+  }
+
+  // Markdown content pages
+  .content {
+    > h1,
+    > h2,
+    > h3,
+    > h4,
+    > h5,
+    > h6 {
+      color: var(--text);
+    }
+
+    blockquote {
+      color: #43545d;
+    }
+  }
+
+  .table-initial table {
+    color: var(--text);
+  }
+
+  // Footer
+  .footer {
+    background-color: #eef5f3;
+    color: var(--text);
+
+    .footer-desc,
+    .footer-col a,
+    .footer-subscribe p,
+    .footer-bottom,
+    .footer-copy,
+    .footer-legal a {
+      color: #43545d;
+    }
+
+    .footer-col h3 {
+      color: var(--text);
+    }
+
+    .footer-col a:hover,
+    .footer-legal a:hover {
+      color: #00705f;
+    }
+
+    .footer-social a {
+      svg {
+        fill: #54626b;
+      }
+
+      &:hover {
+        background: rgba(15, 34, 43, 0.07);
+      }
+
+      &:hover svg,
+      &.github-icon:hover svg,
+      &.twitter-icon:hover svg {
+        fill: #0f222b;
+      }
+    }
+
+    .footer-subscribe-row input[type="email"] {
+      border-color: rgba(15, 34, 43, 0.2);
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--text);
+
+      &::placeholder {
+        color: rgba(15, 34, 43, 0.45);
+      }
+    }
+
+    .footer-hr {
+      border-top-color: rgba(15, 34, 43, 0.1);
+    }
+
+    .status-link {
+      background: rgba(255, 255, 255, 0.65);
+      border-color: rgba(15, 34, 43, 0.12);
+      color: #43545d;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.9);
+        color: var(--text);
+      }
+    }
+
+    .footer-legal span {
+      color: rgba(15, 34, 43, 0.3);
+    }
+  }
+}
+
+// Smooth theme change on the main surfaces only (not a universal
+// transition, which would tax every animation on the page).
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  .site-header,
+  .footer,
+  .glass,
+  .community-section .community-card,
+  .feedback-section .feedback-card {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+  }
+}

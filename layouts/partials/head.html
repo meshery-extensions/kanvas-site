@@ -58,6 +58,13 @@
   {{- if eq (getenv "HUGO_PREVIEW") "true" }}
   <meta name="robots" content="noindex, nofollow">
   {{- end }}
+  {{- if .IsHome }}
+  {{/* Preload the Qanelas Soft weights used by the hero heading (600) and
+       body copy (400) so the LCP text paints without waiting for the
+       inlined @font-face rules to be discovered. */}}
+  <link rel="preload" as="font" type="font/otf" href="{{ "fonts/qanelas-soft/QanelasSoftSemiBold.otf" | relURL }}" crossorigin>
+  <link rel="preload" as="font" type="font/otf" href="{{ "fonts/qanelas-soft/QanelasSoftRegular.otf" | relURL }}" crossorigin>
+  {{- end }}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   {{/* Non-critical stylesheets (web font + icons) load asynchronously so they

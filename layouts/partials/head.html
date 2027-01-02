@@ -60,8 +60,16 @@
   {{- end }}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ "fontawesome/css/fontawesome.css" | relURL }}">
-  <link rel="stylesheet" href="{{ "fontawesome/css/solid.css" | relURL }}">
-  <link rel="stylesheet" href="{{ "fontawesome/css/brands.css" | relURL }}">
+  {{/* Non-critical stylesheets (web font + icons) load asynchronously so they
+       do not block first render; <noscript> keeps them working without JS. */}}
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <link rel="preload" as="style" href="{{ "fontawesome/css/fontawesome.css" | relURL }}" onload="this.onload=null;this.rel='stylesheet'">
+  <link rel="preload" as="style" href="{{ "fontawesome/css/solid.css" | relURL }}" onload="this.onload=null;this.rel='stylesheet'">
+  <link rel="preload" as="style" href="{{ "fontawesome/css/brands.css" | relURL }}" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="{{ "fontawesome/css/fontawesome.css" | relURL }}">
+    <link rel="stylesheet" href="{{ "fontawesome/css/solid.css" | relURL }}">
+    <link rel="stylesheet" href="{{ "fontawesome/css/brands.css" | relURL }}">
+  </noscript>
   {{ partial "head-css.html" . }}

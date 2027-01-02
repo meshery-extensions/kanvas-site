@@ -53,7 +53,7 @@ const scrubEach = (elements, props, triggerEl, startBase, endBase, offsetPer) =>
 };
 
 // ── 5. Scroll Logo Pieces — 6 independent pieces that reunite in the browser section ──
-const initScrollPieces = () => {
+const initScrollPieces = (browserShell) => {
     // Read the pieces from the DOM to avoid duplication with HTML fallback
     const pieceElements = document.querySelectorAll('#reunitedLogoInner .reunited-piece');
     if (!pieceElements.length) return;
@@ -81,6 +81,7 @@ const initScrollPieces = () => {
     // Create DOM for each floating piece
     const anchors = [];
     const bodies = [];
+    const stages = [];
 
     pieces.forEach((p, i) => {
         const anchor = document.createElement('div');
@@ -98,6 +99,7 @@ const initScrollPieces = () => {
         document.body.appendChild(anchor);
         anchors.push(anchor);
         bodies.push(anchor.querySelector('.scroll-piece-body'));
+        stages.push(anchor.firstElementChild);
     });
 
 
@@ -111,16 +113,40 @@ const initScrollPieces = () => {
     // ── Per-piece scroll journeys ──
     // Store journey triggers so we can kill the scrubs when convergence fires
     const journeyTriggers = [];
-    const initialLogoEl = document.querySelector('.reunited-logo');
-    const getTargetScale = () => {
-        const floatEl = document.querySelector('.reunited-float');
-        if (!floatEl) return 5.6;
-        const oldAnim = floatEl.style.animation;
-        floatEl.style.animation = 'none';
-        const w = floatEl.getBoundingClientRect().width;
-        floatEl.style.animation = oldAnim;
-        return w / 50 || 5.6;
-    };
+    const logoPosition = reunitedFloat?.parentElement;
+    const settledLogoY = -24;
+    let targetScale = 5.6;
+    let docLogoCenterX = 0;
+    let docLogoCenterY = 0;
+    if (logoPosition && browserShell) {
+        const refreshLogoGeometry = () => {
+            const rect = logoPosition.getBoundingClientRect();
+            const shellRect = browserShell.getBoundingClientRect();
+            const shellScale = gsap.getProperty(browserShell, 'scaleX');
+            const shellY = gsap.getProperty(browserShell, 'y');
+            const shellCenterX = shellRect.left + shellRect.width / 2;
+            const shellCenterY = shellRect.top + shellRect.height / 2;
+            const logoWidth = rect.width / shellScale;
+            const scrollX = window.scrollX || document.documentElement.scrollLeft;
+            const scrollY = window.scrollY || document.documentElement.scrollTop;
+
+            targetScale = logoWidth / 50 || 5.6;
+            docLogoCenterX = scrollX + shellCenterX + (rect.left + rect.width / 2 - shellCenterX) / shellScale;
+            docLogoCenterY = scrollY + shellCenterY - shellY +
+                (rect.top + rect.height / 2 - shellCenterY) / shellScale +
+                settledLogoY * logoWidth / logoPosition.offsetWidth;
+        };
+        refreshLogoGeometry();
+        ScrollTrigger.addEventListener('refreshInit', refreshLogoGeometry);
+
+        // The responsive browser scale can still be transitioning during a resize refresh.
+        const browserBody = logoPosition.closest('.browser-body-inner');
+        browserBody?.addEventListener('transitionend', (event) => {
+            if (event.target === browserBody && event.propertyName === 'scale') {
+                ScrollTrigger.refresh();
+            }
+        });
+    }
 
     const browserSection = document.querySelector('.browser');
     const sections = [
@@ -191,10 +217,7 @@ const initScrollPieces = () => {
             journey.to(anchor, {
                 x: targetX + wobbleX + 'vw',
                 y: targetY + wobbleY + 'vh',
-                scale: () => {
-                    const currentScaleFactor = getTargetScale() - 1;
-                    return 1 + progress * currentScaleFactor;
-                },
+                scale: () => 1 + progress * (targetScale - 1),
                 duration: 1, ease: 'none',
             }, s > 0 ? '>' : 0);
             journey.to(body, {
@@ -207,16 +230,20 @@ const initScrollPieces = () => {
     const glassEls = Array.from(document.querySelectorAll('.glass, .glass--dark'));
     if (glassEls.length) {
         const updateBlurOnOverlap = () => {
-            anchors.forEach((anchor) => {
-                const stage = anchor.querySelector('.scroll-piece-stage');
-                if (!stage) return;
-                const sr = stage.getBoundingClientRect();
-                const overlaps = glassEls.some(gl => {
-                    const gr = gl.getBoundingClientRect();
-                    return sr.left < gr.right && sr.right > gr.left &&
-                        sr.top < gr.bottom && sr.bottom > gr.top;
-                });
-                stage.style.filter = overlaps ? 'blur(2px)' : '';
+            const visibleStages = stages.filter((stage, index) => Number(anchors[index].style.opacity) > 0);
+            if (!visibleStages.length) return;
+
+            const glassRects = glassEls.map(glass => glass.getBoundingClientRect());
+            const overlaps = visibleStages.map(stage => {
+                const rect = stage.getBoundingClientRect();
+                return glassRects.some(glass => rect.left < glass.right && rect.right > glass.left &&
+                    rect.top < glass.bottom && rect.bottom > glass.top);
+            });
+
+            // Read all geometry before writing filters to the stages.
+            visibleStages.forEach((stage, index) => {
+                const filter = overlaps[index] ? 'blur(2px)' : '';
+                if (stage.style.filter !== filter) stage.style.filter = filter;
             });
         };
         gsap.ticker.add(updateBlurOnOverlap);
@@ -246,7 +273,7 @@ const initScrollPieces = () => {
     }
 
     // ── Step 2: Convergence — fully scrubbed, high performance ──
-    if (reunitedFloat && browserSection) {
+    if (logoPosition && browserShell && browserSection) {
         const orbitTargets = [
             { x: 35, y: 30 }, { x: 65, y: 30 }, { x: 70, y: 52 },
             { x: 60, y: 70 }, { x: 30, y: 52 }, { x: 48, y: 22 }
@@ -267,33 +294,11 @@ const initScrollPieces = () => {
         const easeFn = gsap.parseEase('power2.inOut');
         const bounceFn = gsap.parseEase('bounce.out');
 
-        let docLogoCenterX = 0;
-        let docLogoCenterY = 0;
-        let cachedDynamicScale = 5.6;
-
         ScrollTrigger.create({
             trigger: browserSection,
             start: 'top 40%',
             end: 'top 10%',
             scrub: true,
-            onRefresh: () => {
-                if (!logoEl) return;
-
-                // Temporarily disable the float animation to get the true untransformed center
-                const oldAnim = reunitedFloat.style.animation;
-                reunitedFloat.style.animation = 'none';
-
-                const floatRect = reunitedFloat.getBoundingClientRect();
-                const scrollY = window.scrollY || document.documentElement.scrollTop;
-                const scrollX = window.scrollX || document.documentElement.scrollLeft;
-
-                docLogoCenterX = floatRect.left + scrollX + floatRect.width / 2;
-                docLogoCenterY = floatRect.top + scrollY + floatRect.height / 2 - 24;
-                cachedDynamicScale = floatRect.width / 50 || 5.6;
-
-                // Restore the float animation
-                reunitedFloat.style.animation = oldAnim;
-            },
             onUpdate: (self) => {
                 if (!logoEl) return;
                 const progress = self.progress;
@@ -331,7 +336,7 @@ const initScrollPieces = () => {
                     gsap.set(anchor, {
                         x: currentX + 'px',
                         y: currentY + 'px',
-                        scale: cachedDynamicScale,
+                        scale: targetScale,
                         opacity: anchorOpacity,
                         zIndex: progress > 0.8 ? -1 : 10
                     });
@@ -348,7 +353,7 @@ const initScrollPieces = () => {
                 const bounced = bounceFn(progress);
                 gsap.set(logoEl, {
                     scale: 0.94 + 0.06 * bounced,
-                    y: -64 + 40 * bounced
+                    y: settledLogoY - 40 * (1 - bounced)
                 });
             }
         });
@@ -381,7 +386,8 @@ const initScrollAnimations = () => {
     });
 
     // ── Scroll Logo Pieces Journey ──
-    initScrollPieces();
+    const browserShell = document.querySelector('.browser-shell');
+    initScrollPieces(browserShell);
 
     // ── Hero Glass — Recession ──
     // Wraps #hero so GSAP recession doesn't conflict with hero-glass.js tilt.
@@ -432,7 +438,6 @@ const initScrollAnimations = () => {
     }
 
     // ── Browser Section ──
-    const browserShell = document.querySelector('.browser-shell');
     if (browserShell) {
         gsap.from(browserShell, {
             scale: 0.82, opacity: 0, y: 80,

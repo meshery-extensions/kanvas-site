@@ -1,0 +1,22 @@
+# Long-lived caching for static assets (PageSpeed: efficient cache lifetimes).
+# These paths are served as-is by Hugo from static/ and change rarely; a new
+# file name should be used when an asset's contents change materially.
+# Note: this file is honoured by Netlify / Cloudflare Pages style hosting.
+# The current GitHub Pages origin ignores it, so the Cloudflare zone in front
+# of www.kanvas.new still needs a Cache Rule applying the same TTLs.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/fontawesome/*
+  Cache-Control: public, max-age=31536000, immutable
+/images/*
+  Cache-Control: public, max-age=31536000
+/feedback/*
+  Cache-Control: public, max-age=31536000
+/customers/*
+  Cache-Control: public, max-age=31536000
+/brand/*
+  Cache-Control: public, max-age=31536000
+/scripts/*
+  Cache-Control: public, max-age=31536000
+/favicons/*
+  Cache-Control: public, max-age=31536000

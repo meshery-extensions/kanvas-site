@@ -58,7 +58,7 @@ File: `assets/scss/_$ARGUMENTS.scss`
 - Hover transitions: `cubic-bezier(0.16, 1, 0.3, 1)` at 250–350ms
 
 ### 3. Register the SCSS import
-In `assets/scss/_styles_project.scss`, add after the last `@import`:
+In both `assets/scss/_styles_home.scss` (the trimmed homepage bundle — without this the section renders unstyled on the homepage) and `assets/scss/_styles_project.scss`, add after the last section `@import` (before `@import "layout_project";`):
 ```scss
 @import "$ARGUMENTS";
 ```

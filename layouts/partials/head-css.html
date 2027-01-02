@@ -1,4 +1,7 @@
-{{ $scssMain := "scss/_styles_project.scss" -}}
+{{/* The homepage ships a trimmed bundle with only the sections it renders
+     (see assets/scss/_styles_home.scss); every other page keeps the full
+     stylesheet. */ -}}
+{{ $scssMain := cond .IsHome "scss/_styles_home.scss" "scss/_styles_project.scss" -}}
 {{ $css := resources.Get $scssMain
       | toCSS (dict "enableSourceMap" (not hugo.IsProduction)) -}}
 

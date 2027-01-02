@@ -2,6 +2,7 @@
 @import "base";
 @import "variables_project";
 @import "fonts_project";
+@import "global_project";
 @import "content_project";
 @import "modes";
 @import "demo";
@@ -22,33 +23,4 @@
 @import "section-transitions";
 @import "scroll-cube";
 
-body {
-  background-color: $dark;
-  color: $white;
-  margin: 0;
-  -webkit-font-smoothing: antialiased;
-  font-family: $font-family-base; 
-  padding-top: 90px; // navbar height
-}
-
-.logo-img {
-  height: 35px;
-  width: auto;
-  display: block;
-}
-
-.btn-primary {
-  background-color: $primary;
-  color: $white;
-  padding: 0.5rem 1.25rem;
-  border-radius: 4px;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 0.9rem;
-  transition: all 0.2s ease;
-
-  &:hover {
-    filter: brightness(1.1);
-    box-shadow: 0 0 15px rgba($primary, 0.3);
-  }
-}
+@import "layout_project";

@@ -2,24 +2,38 @@
 // Style Markdown content
 //
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family:
-    "Qanelas Soft",
-    sans-serif,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    "Apple Color Emoji",
-    "Segoe UI Emoji",
-    "Segoe UI Symbol";
+// Utility classes extended by the .content rules below. Kept here (not in
+// _base.scss) so the homepage bundle, which has no .content, does not ship
+// them.
+.content-max-width {
+  max-width: 100%;
+}
+
+.img-fluid {
+  max-width: 100%;
+  height: auto;
+}
+
+.img-thumbnail {
+  padding: 0.25rem;
+  background-color: transparent;
+  border: 1px solid $gray-300;
+  border-radius: $border-radius;
+}
+
+.rounded {
+  border-radius: $border-radius;
+}
+
+.shadow {
+  box-shadow: 0 0.5rem 1rem rgba($black, 0.15);
+}
+
+.content-table {
+  width: 100%;
+  margin-bottom: $spacer;
+  color: $white;
+  border-collapse: collapse;
 }
 
 .content {
@@ -173,30 +187,6 @@ h6 {
   @include media-breakpoint-up(sm) {
     font-size: 3rem;
   }
-}
-
-/* width */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-  background-color: transparent;
-}
-
-/* Track */
-::-webkit-scrollbar-track {
-  border-radius: 10px;
-  background-color: transparent;
-}
-
-/* Handle */
-::-webkit-scrollbar-thumb {
-  background: $primary;
-  border-radius: 10px;
-}
-
-/* Handle on hover */
-::-webkit-scrollbar-thumb:hover {
-  background: $secondary;
 }
 
 .table-initial table {

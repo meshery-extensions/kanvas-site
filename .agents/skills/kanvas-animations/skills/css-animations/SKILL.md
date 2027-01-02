@@ -202,7 +202,7 @@ assets/scss/
 ├── _hero-glass.scss          ← glass card component
 ├── _section-transitions.scss ← ambient orbs, section dividers
 ├── _[section].scss           ← one file per section
-└── _styles_project.scss      ← @import manifest (edit this to add new files)
+└── _styles_project.scss / _styles_home.scss ← @import manifests (homepage section SCSS must be added to both)
 ```
 
-Always add new SCSS files as `@import "filename"` (without underscore/extension) in `_styles_project.scss`.
+Always add new SCSS files as `@import "filename"` (without underscore/extension) in `_styles_project.scss`, and also in `_styles_home.scss` when the styles belong to a homepage section (the homepage compiles only that trimmed bundle).

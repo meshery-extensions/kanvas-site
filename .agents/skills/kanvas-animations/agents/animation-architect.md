@@ -76,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
 When a new section is needed:
 
 1. **Create partial** — `layouts/partials/section/mysection.html`
-2. **Create SCSS** — `assets/scss/_mysection.scss`; register in `_styles_project.scss`
+2. **Create SCSS** — `assets/scss/_mysection.scss`; register in both `_styles_project.scss` and `_styles_home.scss` (homepage sections must be imported in both manifests)
 3. **Register in index** — add `{{ partial "section/mysection.html" . }}` in `layouts/index.html`
 4. **Add to main.js** — inside `initScrollAnimations()`:
    ```js

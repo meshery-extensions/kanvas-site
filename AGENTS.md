@@ -22,7 +22,7 @@ Hugo dev server runs at `http://localhost:1313` by default.
 - `layouts/index.html` — Homepage definition, assembles sections via `{{ partial }}` calls
 - `layouts/partials/section/` — Each homepage section is a separate partial (hero-glass, customers, hero, demo, capabilities, community, browser)
 - `layouts/_default/baseof.html` — Base HTML wrapper (head → navbar → main → footer)
-- `assets/scss/` — All styles; `_styles_project.scss` is the import manifest
+- `assets/scss/` — All styles; `_styles_project.scss` is the import manifest for non-home pages and `_styles_home.scss` is the trimmed homepage bundle (a new homepage section's SCSS must be imported in both)
 - `static/scripts/` — Vanilla JS: `main.js` (GSAP animations), `hero-glass.js` (3D tilt), `multi-player-cursors.js` (cursor sim)
 - `hugo.toml` — Hugo config (baseURL: https://www.kanvas.new)
 

@@ -1,6 +1,7 @@
 baseURL = "https://www.kanvas.new"
 title = "Kanvas"
-relativeURLs = true
+# Keep the configured base path when the 404 page is served at a missing URL.
+relativeURLs = false
 canonifyurls = false
 
 # Language settings

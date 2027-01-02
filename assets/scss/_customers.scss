@@ -21,24 +21,12 @@
         overflow: hidden;
         width: 100%;
         mask-image: linear-gradient(to right, transparent, $black 15%, $black 85%, transparent);
-
-        &:hover .customers-logos.is-animated {
-            animation-play-state: paused;
-        }
     }
     .customers-logos {
         display: flex;
         align-items: center;
         gap: $spacer * 2;
-        width: max-content;
-
-        // CSS loop instead of a GSAP percent tween: translateX
-        // percentages resolve in the compositor, so nothing has to
-        // measure the marquee width in JavaScript after the logos are
-        // duplicated (that measurement forced a synchronous layout).
-        &.is-animated {
-            animation: customers-marquee 30s linear infinite;
-        }
+        width: max-content; 
 
         img {
             height: 35px;
@@ -48,20 +36,5 @@
             transform: translateZ(0);
             backface-visibility: hidden;
         }
-    }
-}
-
-@keyframes customers-marquee {
-    from {
-        transform: translateX(-50%);
-    }
-    to {
-        transform: translateX(0);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .customers-section .customers-logos.is-animated {
-        animation: none;
     }
 }

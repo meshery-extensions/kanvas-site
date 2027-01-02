@@ -10,7 +10,11 @@
 // (topology preview, example PR card, browser mockup) intentionally stay
 // dark in both themes, with their local text tokens pinned light.
 
-.site-header .container {
+// Only once JS has set data-theme (and the toggle is visible) does the
+// header container need to span the pill so the toggle sits at the right
+// edge opposite the logo, in both themes. Without JS the dark header is
+// exactly as before.
+html[data-theme] .site-header .container {
   width: 100%;
 }
 

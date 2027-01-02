@@ -1,0 +1,26 @@
+// Homepage bundle: only the partials layouts/index.html actually renders
+// (hero-glass, customers, example-review, community, feedback, browser)
+// plus the shared navbar/footer chrome, in the same relative order as
+// _styles_project.scss so the cascade is unchanged.
+//
+// Deliberately excluded, because no homepage markup or script uses them:
+// content_project (.content is only rendered by _default/single.html),
+// modes, demo, hero, capabilities and transform-workflows (their section
+// partials are not included by any layout), cursors (multi-player-cursors.js
+// is not loaded and its container is commented out) and 404. Those styles
+// still ship in _styles_project.scss for every non-home page.
+@import "base";
+@import "variables_project";
+@import "fonts_project";
+@import "global_project";
+@import "header";
+@import "community";
+@import "footer";
+@import "customers";
+@import "hero-glass";
+@import "example-review";
+@import "browser";
+@import "feedback";
+@import "section-transitions";
+@import "scroll-cube";
+@import "layout_project";

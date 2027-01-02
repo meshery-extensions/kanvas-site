@@ -18,20 +18,21 @@ if (document.querySelector(".btn-primary")) {
 }
 
 // 3. Customers Marquee
+// The loop is a CSS animation (see _customers.scss), not a GSAP tween:
+// a percent-based GSAP x value has to measure the marquee width, and
+// measuring right after duplicating the logos forced a synchronous
+// layout. CSS translateX percentages need no JavaScript measurement.
 const initMarquee = () => {
     const marquee = document.getElementById('customersMarquee');
-    if (!marquee) return;
-    marquee.innerHTML += marquee.innerHTML;
-    const animation = gsap.to(marquee, {
-        x: "0",
-        startAt: { x: "-50%" },
-        duration: 30,
-        ease: "none",
-        repeat: -1,
+    if (!marquee || marquee.classList.contains('is-animated')) return;
+    const fragment = document.createDocumentFragment();
+    Array.from(marquee.children).forEach((logo) => {
+        const clone = logo.cloneNode(true);
+        clone.setAttribute('aria-hidden', 'true');
+        fragment.appendChild(clone);
     });
-
-    marquee.addEventListener('mouseenter', () => animation.pause());
-    marquee.addEventListener('mouseleave', () => animation.play());
+    marquee.appendChild(fragment);
+    marquee.classList.add('is-animated');
 };
 
 // ────────────────────────────────────────────────
@@ -53,10 +54,14 @@ const scrubEach = (elements, props, triggerEl, startBase, endBase, offsetPer) =>
 };
 
 // ── 5. Scroll Logo Pieces — 6 independent pieces that reunite in the browser section ──
-const initScrollPieces = (browserShell) => {
+// DOM creation is split from trigger setup so initScrollAnimations can do
+// every structural DOM write first and measure/create ScrollTriggers in
+// the next frame, after the browser has laid the new nodes out. Measuring
+// in the same task as the writes forced synchronous layouts (reflows).
+const prepareScrollPieces = () => {
     // Read the pieces from the DOM to avoid duplication with HTML fallback
     const pieceElements = document.querySelectorAll('#reunitedLogoInner .reunited-piece');
-    if (!pieceElements.length) return;
+    if (!pieceElements.length) return null;
 
     const pieces = Array.from(pieceElements).map(svg => {
         const poly = svg.querySelector('polygon');
@@ -66,17 +71,6 @@ const initScrollPieces = (browserShell) => {
             depth: svg.getAttribute('data-depth')
         };
     });
-
-    // Piece introduction schedule:
-    // Which section introduces each piece, and starting position
-    const introSchedule = [
-        { pieceIdx: 0, section: '.example-review', startX: '-20vw', startY: '30vh', rotation: -30 },
-        { pieceIdx: 2, section: '.customers-section', startX: '80vw', startY: '60vh', rotation: 20 },
-        { pieceIdx: 5, section: '.customers-section', startX: '-15vw', startY: '40vh', rotation: -15 },
-        { pieceIdx: 1, section: '.example-review', startX: '85vw', startY: '55vh', rotation: 25 },
-        { pieceIdx: 3, section: '.example-review', startX: '18vw', startY: '45vh', rotation: -20 },
-        { pieceIdx: 4, section: '.community-section', startX: '82vw', startY: '35vh', rotation: 30 },
-    ];
 
     // Create DOM for each floating piece
     const anchors = [];
@@ -109,6 +103,24 @@ const initScrollPieces = (browserShell) => {
     if (reunitedFloat) {
         gsap.set(reunitedFloat, { opacity: 0 });
     }
+
+    return { anchors, bodies, stages, reunitedFloat };
+};
+
+const initScrollPieces = (browserShell, prepared) => {
+    if (!prepared) return;
+    const { anchors, bodies, stages, reunitedFloat } = prepared;
+
+    // Piece introduction schedule:
+    // Which section introduces each piece, and starting position
+    const introSchedule = [
+        { pieceIdx: 0, section: '.example-review', startX: '-20vw', startY: '30vh', rotation: -30 },
+        { pieceIdx: 2, section: '.customers-section', startX: '80vw', startY: '60vh', rotation: 20 },
+        { pieceIdx: 5, section: '.customers-section', startX: '-15vw', startY: '40vh', rotation: -15 },
+        { pieceIdx: 1, section: '.example-review', startX: '85vw', startY: '55vh', rotation: 25 },
+        { pieceIdx: 3, section: '.example-review', startX: '18vw', startY: '45vh', rotation: -20 },
+        { pieceIdx: 4, section: '.community-section', startX: '82vw', startY: '35vh', rotation: 30 },
+    ];
 
     // ── Per-piece scroll journeys ──
     // Store journey triggers so we can kill the scrubs when convergence fires
@@ -363,6 +375,10 @@ const initScrollPieces = (browserShell) => {
 const initScrollAnimations = () => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+    // Phase 1: every structural DOM write. Creating ScrollTriggers and
+    // reading geometry (phase 2) in the same task as these insertions
+    // forced synchronous layouts, because each measurement had to flush
+    // the pending DOM changes first.
     // ── Background Ambient Overlay ──
     const ambient = document.createElement('div');
     ambient.className = 'scroll-ambient';
@@ -372,112 +388,127 @@ const initScrollAnimations = () => {
         '<div class="scroll-orb scroll-orb--3"></div>';
     document.body.prepend(ambient);
 
-    gsap.to('.scroll-orb--1', {
-        y: '-60vh', x: '15vw', scale: 1.4, opacity: 0.5,
-        scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true }
-    });
-    gsap.to('.scroll-orb--2', {
-        y: '-40vh', x: '-20vw', scale: 0.8,
-        scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true }
-    });
-    gsap.to('.scroll-orb--3', {
-        y: '-80vh', x: '10vw', scale: 1.2, opacity: 0.7,
-        scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true }
-    });
-
     // ── Scroll Logo Pieces Journey ──
     const browserShell = document.querySelector('.browser-shell');
-    initScrollPieces(browserShell);
+    const preparedPieces = prepareScrollPieces();
 
     // ── Hero Glass — Recession ──
     // Wraps #hero so GSAP recession doesn't conflict with hero-glass.js tilt.
-    // Uses gsap.to (NOT gsap.from) — hero starts at full opacity/scale,
-    // only recedes AFTER user scrolls past center.
     const hero = document.querySelector('#hero');
+    let heroWrapper = null;
     if (hero) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'hero-recession';
-        hero.parentNode.insertBefore(wrapper, hero);
-        wrapper.appendChild(hero);
-
-        gsap.to(wrapper, {
-            scale: 0.92, opacity: 1, y: -40,
-            scrollTrigger: {
-                trigger: wrapper,
-                start: 'bottom 30%',  // recession begins when bottom of hero reaches 60% viewport
-                end: 'bottom top',
-                scrub: true,
-            }
-        });
+        heroWrapper = document.createElement('div');
+        heroWrapper.className = 'hero-recession';
+        hero.parentNode.insertBefore(heroWrapper, hero);
+        heroWrapper.appendChild(hero);
     }
-
-    // ── Customers Section ──
-    const customersSection = document.querySelector('.customers-section');
-    if (customersSection) {
-        gsap.from('.customers-title', {
-            y: 30, opacity: 0,
-            scrollTrigger: { trigger: customersSection, start: 'top 90%', end: 'top 55%', scrub: true }
-        });
-    }
-
-    // ── Community Section ──
-    const communitySection = document.querySelector('.community-section');
-    if (communitySection) {
-        const comHeaderEls = [
-            communitySection.querySelector('.community-badge'),
-            communitySection.querySelector('.community-title'),
-            communitySection.querySelector('.community-subtitle') ||
-            communitySection.querySelector('.capabilities-subtitle'),
-        ].filter(Boolean);
-        scrubEach(comHeaderEls, { y: 40, opacity: 0 }, communitySection, 88, 50, 4);
-
-        const communityCards = document.querySelectorAll('.community-card');
-        if (communityCards.length) {
-            scrubEach(communityCards, { y: 60, opacity: 0, scale: 0.92 }, '.community-grid', 90, 40, 4);
-        }
-    }
-
-    // ── Browser Section ──
-    if (browserShell) {
-        gsap.from(browserShell, {
-            scale: 0.82, opacity: 0, y: 80,
-            scrollTrigger: { trigger: '.browser', start: 'top 90%', end: 'top 30%', scrub: true }
-        });
-    }
-
 
     // ── Section Dividers ──
-    const dividerSections = document.querySelectorAll(
+    const dividers = [];
+    document.querySelectorAll(
         '.customers-section, .example-review, .community-section'
-    );
-
-    dividerSections.forEach((section) => {
+    ).forEach((section) => {
         if (section.nextElementSibling && section.nextElementSibling.classList.contains('section-divider')) return;
 
         const divider = document.createElement('div');
         divider.className = 'section-divider';
         section.after(divider);
-
-        gsap.from(divider, {
-            opacity: 0, scaleX: 0.3,
-            scrollTrigger: { trigger: divider, start: 'top 90%', end: 'top 70%', scrub: true }
-        });
+        dividers.push(divider);
     });
 
-    // The YAML disclosure moves downstream triggers without resizing the viewport.
-    document.querySelector('.example-review details.example-manifest')?.addEventListener('toggle', () => {
-        requestAnimationFrame(() => {
-            // ScrollTrigger briefly resets scroll while measuring. Make that reset immediate.
-            const root = document.documentElement;
-            const scrollBehavior = root.style.scrollBehavior;
-            root.style.scrollBehavior = 'auto';
-            try {
-                ScrollTrigger.refresh();
-            } finally {
-                root.style.scrollBehavior = scrollBehavior;
+    // Phase 2: measure and create triggers after a full frame has been
+    // rendered, once the browser has laid out the nodes inserted above
+    // in its normal rendering pipeline instead of on demand inside this
+    // task. A single requestAnimationFrame is not enough: its callback
+    // runs before that frame's layout, so measuring there would still
+    // force the layout. The nested callback runs in the following
+    // frame, after the first frame's layout has completed.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        gsap.to('.scroll-orb--1', {
+            y: '-60vh', x: '15vw', scale: 1.4, opacity: 0.5,
+            scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true }
+        });
+        gsap.to('.scroll-orb--2', {
+            y: '-40vh', x: '-20vw', scale: 0.8,
+            scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true }
+        });
+        gsap.to('.scroll-orb--3', {
+            y: '-80vh', x: '10vw', scale: 1.2, opacity: 0.7,
+            scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true }
+        });
+
+        initScrollPieces(browserShell, preparedPieces);
+
+        // Uses gsap.to (NOT gsap.from) — hero starts at full opacity/scale,
+        // only recedes AFTER user scrolls past center.
+        if (heroWrapper) {
+            gsap.to(heroWrapper, {
+                scale: 0.92, opacity: 1, y: -40,
+                scrollTrigger: {
+                    trigger: heroWrapper,
+                    start: 'bottom 30%',  // recession begins when bottom of hero reaches 60% viewport
+                    end: 'bottom top',
+                    scrub: true,
+                }
+            });
+        }
+
+        // ── Customers Section ──
+        const customersSection = document.querySelector('.customers-section');
+        if (customersSection) {
+            gsap.from('.customers-title', {
+                y: 30, opacity: 0,
+                scrollTrigger: { trigger: customersSection, start: 'top 90%', end: 'top 55%', scrub: true }
+            });
+        }
+
+        // ── Community Section ──
+        const communitySection = document.querySelector('.community-section');
+        if (communitySection) {
+            const comHeaderEls = [
+                communitySection.querySelector('.community-badge'),
+                communitySection.querySelector('.community-title'),
+                communitySection.querySelector('.community-subtitle') ||
+                communitySection.querySelector('.capabilities-subtitle'),
+            ].filter(Boolean);
+            scrubEach(comHeaderEls, { y: 40, opacity: 0 }, communitySection, 88, 50, 4);
+
+            const communityCards = document.querySelectorAll('.community-card');
+            if (communityCards.length) {
+                scrubEach(communityCards, { y: 60, opacity: 0, scale: 0.92 }, '.community-grid', 90, 40, 4);
             }
+        }
+
+        // ── Browser Section ──
+        if (browserShell) {
+            gsap.from(browserShell, {
+                scale: 0.82, opacity: 0, y: 80,
+                scrollTrigger: { trigger: '.browser', start: 'top 90%', end: 'top 30%', scrub: true }
+            });
+        }
+
+        dividers.forEach((divider) => {
+            gsap.from(divider, {
+                opacity: 0, scaleX: 0.3,
+                scrollTrigger: { trigger: divider, start: 'top 90%', end: 'top 70%', scrub: true }
+            });
         });
-    });
+
+        // The YAML disclosure moves downstream triggers without resizing the viewport.
+        document.querySelector('.example-review details.example-manifest')?.addEventListener('toggle', () => {
+            requestAnimationFrame(() => {
+                // ScrollTrigger briefly resets scroll while measuring. Make that reset immediate.
+                const root = document.documentElement;
+                const scrollBehavior = root.style.scrollBehavior;
+                root.style.scrollBehavior = 'auto';
+                try {
+                    ScrollTrigger.refresh();
+                } finally {
+                    root.style.scrollBehavior = scrollBehavior;
+                }
+            });
+        });
+    }));
 };
 
 const initScrollToTop = () => {
@@ -502,9 +533,8 @@ const initScrollToTop = () => {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
-    initScrollToTop();
-    initMarquee();
-
+    // Measure first: creating the header ScrollTrigger after the DOM
+    // writes below would force a synchronous layout to flush them.
     const header = document.querySelector(".site-header");
     if (header) {
         ScrollTrigger.create({
@@ -513,6 +543,9 @@ document.addEventListener("DOMContentLoaded", () => {
             onLeaveBack: () => header.classList.remove("scrolled"),
         });
     }
+
+    initScrollToTop();
+    initMarquee();
 });
 
 window.addEventListener("load", () => {
